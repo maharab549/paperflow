@@ -25,4 +25,6 @@ jobs:
         with:
           name: PaperFlow ${{ github.ref_name }}
           body: ${{ steps.notes.outputs.body }}
-          files: dist/PaperFlow.exe
+          files: |
+            dist/PaperFlow.exe
+            latest.json

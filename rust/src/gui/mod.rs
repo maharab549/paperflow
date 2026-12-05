@@ -25,7 +25,7 @@ pub fn run() -> anyhow::Result<()> {
         egui::IconData { rgba: img.into_raw(), width: w, height: h }
     });
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("PaperOrchestra Studio")
+        .with_title("PaperFlow")
         .with_inner_size([1320.0, 860.0])
         .with_min_inner_size([980.0, 640.0])
         .with_drag_and_drop(true);
@@ -40,6 +40,7 @@ pub fn run() -> anyhow::Result<()> {
         persistence_path: Some(crate::util::appdata_dir().join("ui_state.ron")),
         ..Default::default()
     };
+    // app id stays "PaperOrchestra Studio": it names the storage folder that holds saved drafts
     eframe::run_native("PaperOrchestra Studio", options, Box::new(|cc| Ok(Box::new(StudioApp::new(cc)))))
         .map_err(|e| anyhow::anyhow!("{e}"))
 }
@@ -717,7 +718,7 @@ impl StudioApp {
                     ui.add_space(6.0);
                     brand_mark(ui, p, 30.0);
                     ui.add_space(2.0);
-                    ui.label(RichText::new("PaperOrchestra").font(serif(21.0)).extra_letter_spacing(-0.3).color(p.text));
+                    ui.label(RichText::new("PaperFlow").font(serif(21.0)).extra_letter_spacing(-0.3).color(p.text));
                 });
                 ui.add_space(26.0);
                 ui.label(RichText::new("WORKSPACE").font(semi(11.0)).extra_letter_spacing(1.5).color(p.weak));

@@ -18,7 +18,8 @@ pub enum UpdState {
     Available(Manifest),
     Downloading(Manifest),
     Ready(String),
-    Failed(String),
+    /// error text + the manifest when a retry is possible
+    Failed(String, Option<Manifest>),
 }
 
 enum Msg {
@@ -52,7 +53,10 @@ impl StudioApp {
     }
 
     pub fn install_update(&mut self) {
-        let UpdState::Available(m) = self.updater.state.clone() else { return };
+        let m = match self.updater.state.clone() {
+            UpdState::Available(m) | UpdState::Failed(_, Some(m)) => m,
+            _ => return,
+        };
         if self.running() {
             self.toast("Finish or stop the current run before updating.", ToastKind::Info);
             return;
@@ -98,12 +102,16 @@ impl StudioApp {
                         if manual {
                             self.toast(e.clone(), ToastKind::Err);
                         }
-                        if manual { UpdState::Failed(e) } else { UpdState::Idle }
+                        if manual { UpdState::Failed(e, None) } else { UpdState::Idle }
                     }
                 };
             }
             Ok(Msg::Installed(v, r)) => {
                 self.updater.rx = None;
+                let manifest = match &self.updater.state {
+                    UpdState::Downloading(m) => Some(m.clone()),
+                    _ => None,
+                };
                 self.updater.state = match r {
                     Ok(()) => {
                         self.toast(format!("v{v} installed. Restart to use it."), ToastKind::Ok);
@@ -111,7 +119,7 @@ impl StudioApp {
                     }
                     Err(e) => {
                         self.toast(e.clone(), ToastKind::Err);
-                        UpdState::Failed(e)
+                        UpdState::Failed(e, manifest)
                     }
                 };
             }
@@ -128,7 +136,7 @@ impl StudioApp {
             UpdState::Available(m) => format!("v{} is available.", m.version),
             UpdState::Downloading(m) => format!("Downloading v{}… {}%", m.version, self.updater.progress.load(Ordering::Relaxed) / 10),
             UpdState::Ready(v) => format!("v{v} installed. Restart to finish."),
-            UpdState::Failed(e) => e.clone(),
+            UpdState::Failed(e, _) => e.clone(),
         }
     }
 
@@ -140,6 +148,7 @@ impl StudioApp {
             UpdState::Available(m) => ("Update available", format!("v{} · you have v{}", m.version, update::current())),
             UpdState::Downloading(m) => ("Updating", format!("Downloading v{}", m.version)),
             UpdState::Ready(v) => ("Update ready", format!("Restart to start using v{v}")),
+            UpdState::Failed(e, Some(_)) => ("Update didn't finish", e.clone()),
             _ => return,
         };
         let mut install = false;
@@ -148,7 +157,7 @@ impl StudioApp {
         Frame::new().fill(p.card2).corner_radius(12).inner_margin(Margin::same(14)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(RichText::new(title).font(semi(13.5)).color(p.text));
-            ui.label(RichText::new(body).size(12.0).color(p.weak));
+            ui.add(egui::Label::new(RichText::new(body).size(12.0).color(p.weak)).wrap());
             if let UpdState::Available(m) = &state {
                 if !m.notes.trim().is_empty() {
                     ui.add(egui::Label::new(RichText::new(m.notes.trim()).size(12.0).color(p.body)).wrap());
@@ -163,6 +172,7 @@ impl StudioApp {
                     ui.label(RichText::new(format!("{:.0}%", f * 100.0)).size(11.5).color(p.weak));
                 }
                 UpdState::Ready(_) => restart = primary_button(ui, p, "Restart now", true, ui.available_width()).clicked(),
+                UpdState::Failed(..) => install = primary_button(ui, p, "Try again", true, ui.available_width()).clicked(),
                 _ => {}
             }
         });

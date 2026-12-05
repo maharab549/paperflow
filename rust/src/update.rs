@@ -60,15 +60,42 @@ fn client() -> Result<reqwest::blocking::Client, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Returns the manifest if a newer version is published.
-pub fn check() -> Result<Option<Manifest>, String> {
-    let url = format!("{}?t={}", manifest_url(), crate::runs::now_secs() as u64);
+fn get_manifest(url: &str) -> Result<Manifest, String> {
     let r = client()?.get(url).timeout(Duration::from_secs(20)).send().map_err(|e| format!("Could not reach GitHub: {e}"))?;
     if !r.status().is_success() {
         return Err(format!("Update server returned {}", r.status()));
     }
     let m: Manifest = r.json().map_err(|e| format!("Invalid update manifest: {e}"))?;
-    Ok(is_newer(&m.version, current()).then_some(m))
+    if parse(&m.version) == [0, 0, 0] || m.sha256.trim().len() != 64 {
+        return Err("Invalid update manifest".into());
+    }
+    Ok(m)
+}
+
+/// Returns the manifest if a newer version is published.
+/// Tries the repo file first, then the copy attached to the latest GitHub Release.
+pub fn check() -> Result<Option<Manifest>, String> {
+    let urls = [
+        format!("{}?t={}", manifest_url(), crate::runs::now_secs() as u64),
+        format!("https://github.com/{REPO}/releases/latest/download/latest.json"),
+    ];
+    let mut best: Option<Manifest> = None;
+    let mut last_err = String::new();
+    for url in &urls {
+        match get_manifest(url) {
+            // either source may be a few minutes behind; take the newest one
+            Ok(m) => {
+                if best.as_ref().is_none_or(|b| is_newer(&m.version, &b.version)) {
+                    best = Some(m);
+                }
+            }
+            Err(e) => last_err = e,
+        }
+    }
+    match best {
+        Some(m) => Ok(is_newer(&m.version, current()).then_some(m)),
+        None => Err(last_err),
+    }
 }
 
 fn sibling(exe: &Path, ext: &str) -> PathBuf {
@@ -81,22 +108,33 @@ pub fn install(m: &Manifest, progress: &AtomicU32) -> Result<(), String> {
     install_to(m, progress, &exe)
 }
 
-/// Replaces `exe` with the published build.
-pub fn install_to(m: &Manifest, progress: &AtomicU32, exe: &Path) -> Result<(), String> {
-    let exe = exe.to_path_buf();
-    let new = sibling(&exe, "exe.new");
-    let old = sibling(&exe, "exe.old");
+/// Download sources for a version, most specific first (deduplicated).
+fn download_urls(m: &Manifest) -> Vec<String> {
+    let v = m.version.trim().trim_start_matches(['v', 'V']);
+    let mut urls = vec![
+        m.url.clone(),
+        format!("https://github.com/{REPO}/releases/download/v{v}/PaperFlow.exe"),
+        format!("https://raw.githubusercontent.com/{REPO}/v{v}/dist/PaperFlow.exe"),
+    ];
+    urls.dedup();
+    let mut seen = std::collections::HashSet::new();
+    urls.retain(|u| seen.insert(u.clone()));
+    urls
+}
 
-    let mut resp = client()?.get(&m.url).send().map_err(|e| format!("Download failed: {e}"))?;
+/// Streams `url` into `dest`; returns the SHA-256 (hex) and whether it looks like a Windows exe.
+fn download(url: &str, dest: &Path, expected_size: u64, progress: &AtomicU32) -> Result<(String, bool), String> {
+    let mut resp = client()?.get(url).send().map_err(|e| format!("Download failed: {e}"))?;
     if !resp.status().is_success() {
         return Err(format!("Download failed: server returned {}", resp.status()));
     }
-    let total = resp.content_length().unwrap_or(m.size).max(1);
-    let mut file = std::fs::File::create(&new).map_err(|e| write_hint(&e))?;
+    let total = resp.content_length().unwrap_or(expected_size).max(1);
+    let mut file = std::fs::File::create(dest).map_err(|e| write_hint(&e))?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; 64 * 1024];
     let mut done = 0u64;
     let mut head = Vec::new();
+    progress.store(0, Ordering::Relaxed);
     loop {
         let n = resp.read(&mut buf).map_err(|e| format!("Download interrupted: {e}"))?;
         if n == 0 {
@@ -106,23 +144,78 @@ pub fn install_to(m: &Manifest, progress: &AtomicU32, exe: &Path) -> Result<(), 
             head.extend_from_slice(&buf[..n.min(2)]);
         }
         hasher.update(&buf[..n]);
-        file.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+        file.write_all(&buf[..n]).map_err(|e| format!("Could not save the update: {e}"))?;
         done += n as u64;
-        progress.store(((done * 1000) / total).min(1000) as u32, Ordering::Relaxed);
+        progress.store(((done * 999) / total).min(999) as u32, Ordering::Relaxed);
     }
     file.flush().map_err(|e| e.to_string())?;
-    drop(file);
+    file.sync_all().ok();
+    let hash: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    Ok((hash, head.starts_with(b"MZ")))
+}
 
-    let got: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    if !got.eq_ignore_ascii_case(m.sha256.trim()) || !head.starts_with(b"MZ") {
+/// Renames with a few retries: antivirus scanners briefly lock freshly written exes.
+fn rename_retry(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut last = None;
+    for i in 0..8 {
+        match std::fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) => last = Some(e),
+        }
+        std::thread::sleep(Duration::from_millis(250 * (i + 1)));
+    }
+    Err(last.unwrap())
+}
+
+/// Replaces `exe` with the published build.
+pub fn install_to(m: &Manifest, progress: &AtomicU32, exe: &Path) -> Result<(), String> {
+    let exe = exe.to_path_buf();
+    let new = sibling(&exe, "exe.new");
+    let old = sibling(&exe, "exe.old");
+    let want = m.sha256.trim().to_ascii_lowercase();
+
+    // try every source, twice each, until one gives the exact published file
+    let mut verified = false;
+    let mut last_err = String::from("No download source available.");
+    'outer: for url in download_urls(m) {
+        for attempt in 0..2 {
+            if attempt > 0 {
+                std::thread::sleep(Duration::from_secs(2));
+            }
+            match download(&url, &new, m.size, progress) {
+                Ok((hash, is_exe)) if hash == want && is_exe => {
+                    verified = true;
+                    break 'outer;
+                }
+                Ok(_) => {
+                    last_err = "The download failed its integrity check. GitHub may still be publishing the update. Try again in a few minutes.".into();
+                    break; // same source would return the same bytes; try the next one
+                }
+                Err(e) => {
+                    last_err = e;
+                    if last_err.starts_with("Could not replace") {
+                        break 'outer; // folder not writable: other sources won't help
+                    }
+                }
+            }
+        }
+    }
+    if !verified {
         let _ = std::fs::remove_file(&new);
-        return Err("The download failed its integrity check. GitHub may still be publishing the update. Try again in a few minutes.".into());
+        return Err(last_err);
     }
 
-    let _ = std::fs::remove_file(&old);
-    std::fs::rename(&exe, &old).map_err(|e| write_hint(&e))?;
-    if let Err(e) = std::fs::rename(&new, &exe) {
+    if old.exists() && std::fs::remove_file(&old).is_err() {
+        // a previous .old is still locked (old instance running): park it under a unique name
+        let _ = std::fs::rename(&old, sibling(&exe, &format!("exe.{}.old", crate::runs::now_secs() as u64)));
+    }
+    if let Err(e) = rename_retry(&exe, &old) {
+        let _ = std::fs::remove_file(&new);
+        return Err(write_hint(&e));
+    }
+    if let Err(e) = rename_retry(&new, &exe) {
         let _ = std::fs::rename(&old, &exe);
+        let _ = std::fs::remove_file(&new);
         return Err(write_hint(&e));
     }
     progress.store(1000, Ordering::Relaxed);
@@ -133,12 +226,29 @@ fn write_hint(e: &std::io::Error) -> String {
     format!("Could not replace the app ({e}). Move PaperFlow.exe to a folder you own (Desktop, Documents or Downloads) and try again.")
 }
 
-/// Removes leftovers from a previous update.
+/// Removes leftovers from a previous update. Runs in the background and retries,
+/// because the previous instance may still be closing when the new one starts.
 pub fn cleanup() {
-    if let Ok(exe) = std::env::current_exe() {
-        let _ = std::fs::remove_file(sibling(&exe, "exe.old"));
-        let _ = std::fs::remove_file(sibling(&exe, "exe.new"));
-    }
+    let Ok(exe) = std::env::current_exe() else { return };
+    std::thread::spawn(move || {
+        let dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
+        let stem = exe.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        for _ in 0..10 {
+            let mut left = 0;
+            if let Ok(rd) = std::fs::read_dir(&dir) {
+                for e in rd.flatten() {
+                    let name = e.file_name().to_string_lossy().into_owned();
+                    if name.starts_with(&stem) && (name.ends_with(".old") || name.ends_with(".new")) && std::fs::remove_file(e.path()).is_err() {
+                        left += 1;
+                    }
+                }
+            }
+            if left == 0 {
+                break;
+            }
+            std::thread::sleep(Duration::from_secs(3));
+        }
+    });
 }
 
 /// Starts the (updated) exe as a new process.

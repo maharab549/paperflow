@@ -140,9 +140,9 @@ impl StudioApp {
                 let st = r.state.lock().unwrap();
                 let done = STAGES.iter().filter(|s| matches!(st.stages.get(**s).map(String::as_str), Some("done" | "skipped"))).count();
                 let active = STAGES.iter().find(|s| st.stages.get(**s).map(String::as_str) == Some("active")).copied().unwrap_or("outline");
-                format!("● {} ({}/{}) · PaperOrchestra Studio", stage_name(active), done + 1, STAGES.len())
+                format!("● {} ({}/{}) · PaperFlow", stage_name(active), done + 1, STAGES.len())
             }
-            _ => "PaperOrchestra Studio".to_string(),
+            _ => "PaperFlow".to_string(),
         };
         if title != self.last_title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));

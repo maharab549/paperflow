@@ -77,7 +77,7 @@ impl StudioApp {
     pub(super) fn compose_view(&mut self, ui: &mut egui::Ui) {
         let p = self.pal;
         ui.horizontal(|ui| {
-            ui.vertical(|ui| page_header(ui, p, "Compose a paper", "Describe your idea and results. PaperOrchestra writes, cites, illustrates and compiles the paper."));
+            ui.vertical(|ui| page_header(ui, p, "Compose a paper", "Describe your idea and results. PaperFlow writes, cites, illustrates and compiles the paper."));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ghost_button(ui, p, "Clear").clicked() {
                     self.confirm = Some(Confirm::ClearDraft);
@@ -1228,7 +1228,7 @@ impl StudioApp {
         let mut tests: Vec<(Pos2, &'static str)> = Vec::new();
         let mut test_w = 300.0;
         let upd_busy = matches!(self.updater.state, super::updates::UpdState::Checking { .. } | super::updates::UpdState::Downloading(_));
-        let upd_available = matches!(self.updater.state, super::updates::UpdState::Available(_));
+        let upd_available = matches!(self.updater.state, super::updates::UpdState::Available(_) | super::updates::UpdState::Failed(_, Some(_)));
         let mut check_now = false;
         let mut install_now = false;
         let latex = self.latex_found.get_or_insert_with(|| crate::pdf::find_latex_bin(&s.latex_bin_dir)).clone();

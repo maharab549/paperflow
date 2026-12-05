@@ -40,8 +40,8 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("assets/icon.ico");
-        res.set("FileDescription", "PaperOrchestra Studio");
-        res.set("ProductName", "PaperOrchestra Studio");
+        res.set("FileDescription", "PaperFlow");
+        res.set("ProductName", "PaperFlow");
         res.set("LegalCopyright", "Pipeline (c) Google LLC, Apache-2.0");
         res.compile().expect("resource compile");
     }

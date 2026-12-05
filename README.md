@@ -12,9 +12,9 @@ Save it somewhere you own, such as Desktop, Documents or Downloads, and double-c
 
 ### Automatic updates
 
-PaperFlow checks this repository each time it starts. When a newer version is published, a **Update available** card appears in the sidebar. Click **Update now** and then **Restart now**, and you're on the new version. Your papers and settings are kept.
+PaperFlow checks this repository each time it starts. When a newer version is published, an **Update available** card appears in the sidebar. Click **Update now** and then **Restart now**, and you're on the new version. Your papers and settings are kept.
 
-- Every download is checked against a SHA-256 hash before it replaces the app.
+- Every download is checked against a SHA-256 hash before it replaces the app. If GitHub is slow or a download is interrupted, PaperFlow retries and falls back to the Release copy. If it still fails, your current version keeps working and you can click **Try again**.
 - To turn off the startup check, go to **Settings → Updates**. You can still use **Check now** there.
 
 ## Getting started

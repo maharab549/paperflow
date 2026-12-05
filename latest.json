@@ -1,7 +1,7 @@
 {
-    "version":  "1.0.0",
-    "url":  "https://raw.githubusercontent.com/maharab549/paperflow/v1.0.0/dist/PaperFlow.exe",
-    "sha256":  "8435f5bb2aae6323ccdd10da6a4394c2a27119e5d46b85cad08282b84e1e4414",
-    "size":  25929728,
-    "notes":  "First public release."
+    "version":  "1.0.1",
+    "url":  "https://raw.githubusercontent.com/maharab549/paperflow/v1.0.1/dist/PaperFlow.exe",
+    "sha256":  "4acb491403ec011e60eb25a9892aec2169b0d97b5fe0417e2965b368f0b75a94",
+    "size":  25935872,
+    "notes":  "Renamed to PaperFlow. More reliable updates: fallback download source, automatic retries and a Try again button."
 }
