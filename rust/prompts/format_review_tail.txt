@@ -1,0 +1,27 @@
+
+
+Respond in JSON format with the following structure:
+```json
+{
+  "figure_and_tables": {
+    "Figure 1": {
+      "detected_issue": "The figure is too wide and spills into the right margin.",
+      "suggested_fix": "Use `[width=\\linewidth]` in `\\includegraphics` to scale the figure to the column width."
+    },
+    "Table 1": {
+      "detected_issue": "None",
+      "suggested_fix": "None"
+    },
+    # ...
+  },
+  "other_issues": [
+    {
+      "page": "Integer (page number starting from 1)",
+      "element": "String ('Section x, Paragraph y' or other specific location details)",
+      "detected_issue": "String describing the layout or text content issue",
+      "suggested_fix": "String suggesting the fix"
+    },
+    # ...
+  ]
+}
+```

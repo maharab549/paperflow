@@ -1,0 +1,8 @@
+
+Analyze the provided page images of a research paper for formatting issues.
+You must strictly follow the provided formatting guidelines and examples. Do not create rules based on your own assumptions or general knowledge if they are not explicitly supported by the guidelines or contradicted by the examples.
+
+You must output the status for EVERY SINGLE figure and table found in the paper, and then list any other text content or layout issues.
+Pay attention to column margins and page edges. Only report issues if a figure or table clearly overflows into the gutter or margin. Do not flag figures or tables that are simply filling the column width fully.
+
+Formatting Guidelines:

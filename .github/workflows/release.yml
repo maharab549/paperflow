@@ -1,0 +1,28 @@
+# When publish.bat pushes a v* tag, attach the committed exe to a GitHub Release
+# so people can also download it from the Releases page.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read release notes
+        id: notes
+        run: |
+          {
+            echo "body<<EOF"
+            jq -r '.notes // ""' latest.json
+            echo ""
+            echo "SHA-256: \`$(jq -r .sha256 latest.json)\`"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: PaperFlow ${{ github.ref_name }}
+          body: ${{ steps.notes.outputs.body }}
+          files: dist/PaperFlow.exe

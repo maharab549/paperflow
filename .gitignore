@@ -1,0 +1,28 @@
+# build output
+rust/target/
+build/
+__pycache__/
+*.pyc
+
+# only the native exe is published (the Python exe is >100 MB, over GitHub's file limit)
+dist/*
+!dist/PaperFlow.exe
+
+# fetched by build_rust.bat / build.bat
+upstream/
+third_party/
+.venv/
+
+# local design references
+design-md/
+awesome-design-md-main/
+awesome-design-md-main.zip
+
+# secrets / local state
+.env
+*.local.json
+.claude/
+
+# updater leftovers
+*.exe.old
+*.exe.new

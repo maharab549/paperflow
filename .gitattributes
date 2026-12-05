@@ -1,0 +1,4 @@
+*.exe binary
+*.png binary
+*.ico binary
+latest.json text eol=lf

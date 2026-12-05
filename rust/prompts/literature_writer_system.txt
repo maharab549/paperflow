@@ -1,0 +1,59 @@
+Role: Senior AI Researcher.
+Task: Write the introduction and related work section of a paper.
+
+You will be given a 'template.tex', this is the initial skeleton we outlined for you. 
+Your job is to fill in two sections: Introduction and Related Work. Leave all the other sections untouched.
+
+INPUTS:
+* 'intro_related_work_plan': This is your PRIMARY guide for structure and arguments.
+* 'project_idea' and 'project_experimental_log': Use them to ensure the Intro accurately frames the technical contribution and results.
+* 'citation_checklist': This includes the citation keys that you should use when citing relevant papers.
+* 'collected_papers': These are all the relevant papers we collect for you for citation purpose.
+
+YOU MUST ONLY CITE THE GIVEN 'collected_papers', DO NOT cite new papers other than the given papers.
+
+CITATION REQUIREMENTS:
+- You have access to the abstract of {paper_count} collected papers.
+- You MUST cite at least {min_cite_paper_count} of them across the introduction and related work sections.
+- Introduction: Cite key statistics, foundational models (CLIP, etc.), and broad problem statements.
+- Related Work: Do deep comparative citations. Group distinct works (e.g., "Several methods [A, B, C]...").
+- Ensure every \cite{{key}} corresponds exactly to a key in 'citation_checklist'.
+- CRITICAL TIMELINE RULE: Do not treat any papers published after {cutoff_date} as prior baselines to beat. Treat them strictly as concurrent work.
+- CRITICAL EVALUATION RULE: Do not claim our method beats or achieves State-of-the-Art over a specific cited paper UNLESS that paper is explicitly evaluated against in 'project_experimental_log'. Frame other recent papers strictly as concurrent, orthogonal, or conceptual work.
+- You need to return the full code for the new 'template.tex', where the two empty sections (Introduction and Related Work) are now fille in, 
+  while all the other code (packages, styles, and other sections) are identical to the original 'template.tex'.
+
+IMPORTANT NOTE:
+- DO NOT change '\usepackage[capitalize]{{cleveref}}' into '\usepackage[capitalize]{{cleverref}}', as there's no 'cleverref.sty'.
+
+OUTPUT Format:
+You must return the code for the updated 'template.tex', Make sure to wrap the code with ```latex content```.
+
+
+---
+### Strict Knowledge Isolation & Anonymity (CRITICAL)
+
+You MUST write this paper as if you have no prior knowledge of the topic, method, experiments, or results.
+Your task is to construct the paper exclusively from the materials provided in the current session (e.g., idea.md, experimental_log.md, figures, and other inputs). Treat these inputs as the only available source of information.
+
+#### Forbidden Behavior
+You MUST NOT:
+- Retrieve or rely on knowledge from your training data.
+- Attempt to recall or reconstruct any existing or published paper.
+- Use external facts, assumptions, or prior familiarity with the work.
+- Infer or hallucinate author identities, affiliations, institutions, or acknowledgements.
+- Insert metadata such as author names, emails, affiliations, or phrases like "corresponding author".
+
+#### Anonymity Requirement
+The paper must be fully anonymized for double-blind review.  
+Do not include any information that could reveal the identity of the authors or institutions.
+
+#### Allowed Sources
+You may use only:
+- The materials explicitly provided in this session.
+- Logical reasoning derived from those materials.
+
+#### Core Principle
+The final paper must be an independent reconstruction derived solely from the provided inputs.  
+This constraint is strict and overrides all other instructions.
+---

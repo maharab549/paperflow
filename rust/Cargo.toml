@@ -1,0 +1,24 @@
+[package]
+name = "paper_orchestra"
+version = "1.0.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+base64 = "0.23.1"
+chrono = "0.4.45"
+eframe = { version = "0.35.0", default-features = false, features = ["glow", "default_fonts", "persistence"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+pdfium-render = "0.9.6"
+plotters = { version = "0.3.7", default-features = false, features = ["bitmap_backend", "bitmap_encoder", "ttf", "all_series", "all_elements", "full_palette"] }
+regex = "1.13.2"
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json", "native-tls"] }
+rfd = "0.18.0"
+serde = { version = "1.0.229", features = ["derive"] }
+sha2 = "0.10"
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+windows = { version = "0.101.0", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_UI_Shell", "Win32_System_Memory", "Win32_UI_WindowsAndMessaging", "Win32_System_Com", "Win32_System_Diagnostics_Debug"] }
+zip = "9.9.0"
+
+[build-dependencies]
+winresource = "0.1.34"

@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaperOrchestra Studio</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 24V8l14-3v16"/><circle cx="8" cy="24" r="4"/><circle cx="22" cy="21" r="4"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">PaperOrchestra</div>
+        <div class="brand-sub">Studio</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-view="compose">
+        <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        <span>Compose</span>
+      </button>
+      <button class="nav-item" data-view="run">
+        <svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>
+        <span>Live run</span><i class="live-dot hidden" id="liveDot"></i>
+      </button>
+      <button class="nav-item" data-view="library">
+        <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>Library</span>
+      </button>
+      <button class="nav-item" data-view="settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Settings</span>
+      </button>
+    </nav>
+
+    <div class="side-status">
+      <div class="status-row" id="stLlm" data-goto="settings"><i class="dot"></i><span>LLM API key</span></div>
+      <div class="status-row" id="stLatex" data-goto="settings"><i class="dot"></i><span>LaTeX engine</span></div>
+      <div class="status-row" id="stS2" data-goto="settings"><i class="dot"></i><span>Semantic Scholar</span></div>
+      <div class="version" id="version">v1.0.0</div>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <main class="main">
+
+    <!-- ---------- COMPOSE ---------- -->
+    <section class="view active" id="view-compose">
+      <header class="page-head">
+        <div>
+          <div class="eyebrow">New manuscript</div>
+          <input class="title-input" id="paperTitle" placeholder="Untitled paper" maxlength="120" spellcheck="false">
+        </div>
+        <div class="head-actions">
+          <button class="btn ghost" id="btnClear" title="Clear all inputs">
+            <svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>Clear
+          </button>
+          <button class="btn subtle" id="btnExample">
+            <svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg>Load CVPR example
+          </button>
+        </div>
+      </header>
+
+      <div class="compose-grid">
+        <div class="col-inputs">
+          <!-- Idea -->
+          <div class="card input-card">
+            <div class="card-head">
+              <div class="step-badge">1</div>
+              <div class="card-title">
+                <h3>Research idea</h3>
+                <p>Problem statement, hypothesis, proposed method and key contributions.</p>
+              </div>
+              <button class="btn tiny ghost" data-import="idea"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>Import</button>
+            </div>
+            <textarea id="idea" class="editor" spellcheck="false" placeholder="## Problem Statement&#10;What gap are you addressing?&#10;&#10;## Core Hypothesis&#10;...&#10;&#10;## Proposed Method&#10;..."></textarea>
+            <div class="editor-foot"><span id="ideaCount">0 words</span><span class="hint">Markdown supported · drop a .md file here</span></div>
+          </div>
+
+          <!-- Log -->
+          <div class="card input-card">
+            <div class="card-head">
+              <div class="step-badge">2</div>
+              <div class="card-title">
+                <h3>Experimental log</h3>
+                <p>Setup, datasets, metrics, result tables and ablations — the raw numbers.</p>
+              </div>
+              <button class="btn tiny ghost" data-import="log"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>Import</button>
+            </div>
+            <textarea id="log" class="editor" spellcheck="false" placeholder="## Setup&#10;Datasets, baselines, hardware...&#10;&#10;## Results&#10;| Method | mIoU | J&amp;F |&#10;|---|---|---|"></textarea>
+            <div class="editor-foot"><span id="logCount">0 words</span><span class="hint">Markdown tables work great</span></div>
+          </div>
+
+          <!-- Figures -->
+          <div class="card input-card">
+            <div class="card-head">
+              <div class="step-badge">3</div>
+              <div class="card-title">
+                <h3>Figures <span class="optional">optional</span></h3>
+                <p>Diagrams or plots you already have. Add a caption so the writer knows where they belong.</p>
+              </div>
+              <button class="btn tiny ghost" id="btnAddFig"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+            </div>
+            <div class="dropzone" id="dropzone">
+              <div class="dz-empty" id="dzEmpty">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
+                <div><b>Drop images here</b> or <a href="#" id="dzBrowse">browse</a></div>
+                <small>PNG · JPG · PDF</small>
+              </div>
+              <div class="fig-grid" id="figGrid"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Config panel -->
+        <div class="col-config">
+          <div class="card config-card">
+            <h3 class="panel-title">Configuration</h3>
+
+            <label class="field-label">Venue template</label>
+            <div class="segmented" id="templateSeg"></div>
+            <div class="custom-template hidden" id="customTplRow">
+              <input id="customTpl" class="input" placeholder="Folder with template.tex + guidelines.md" readonly>
+              <button class="btn tiny subtle" id="btnCustomTpl">Browse</button>
+            </div>
+
+            <label class="field-label" for="writerModel">Writer model</label>
+            <div class="select-wrap">
+              <input id="writerModel" class="input" list="modelList" spellcheck="false">
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-title">Generate figures</div>
+                <div class="toggle-sub">Plotting agent turns your logs into publication-ready charts.</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="usePlotting" checked><span></span></label>
+            </div>
+
+            <details class="advanced">
+              <summary>Advanced options</summary>
+              <label class="field-label" for="reflectionModel">Reflection model</label>
+              <input id="reflectionModel" class="input" list="modelList" spellcheck="false">
+              <label class="field-label" for="plottingModel">Plotting model</label>
+              <input id="plottingModel" class="input" list="modelList" spellcheck="false">
+              <label class="field-label" for="imageModel">Image model</label>
+              <input id="imageModel" class="input" list="imageModelList" spellcheck="false">
+              <div class="two-col">
+                <div>
+                  <label class="field-label" for="criticRounds">Critic rounds</label>
+                  <input id="criticRounds" class="input" type="number" min="0" max="10" value="3">
+                </div>
+                <div>
+                  <label class="field-label" for="cutoff">Literature cutoff</label>
+                  <input id="cutoff" class="input" type="month">
+                </div>
+              </div>
+            </details>
+
+            <div class="readiness" id="readiness"></div>
+
+            <button class="btn primary big" id="btnCompose">
+              <svg viewBox="0 0 24 24"><path d="M5 3l14 9-14 9z"/></svg>
+              <span>Compose paper</span>
+            </button>
+            <p class="fine">Typical runs take 20–60 min and use your own API quota. You can keep working while it runs.</p>
+          </div>
+
+          <div class="card pipeline-card">
+            <h4>How it works</h4>
+            <ol class="mini-pipe">
+              <li><b>Outline</b> structures the paper from your idea</li>
+              <li><b>Literature</b> searches & verifies real citations</li>
+              <li><b>Figures</b> plots results from your log</li>
+              <li><b>Writing</b> drafts every section in LaTeX</li>
+              <li><b>Refinement</b> reviews & polishes iteratively</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- LIVE RUN ---------- -->
+    <section class="view" id="view-run">
+      <div class="empty-state" id="runEmpty">
+        <div class="empty-icon"><svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></div>
+        <h2>No paper in progress</h2>
+        <p>Start one from Compose. Progress, agent activity and logs appear here live.</p>
+        <button class="btn primary" data-goto="compose">Go to Compose</button>
+      </div>
+
+      <div id="runPanel" class="hidden">
+        <header class="page-head">
+          <div>
+            <div class="eyebrow" id="runEyebrow">Writing in progress</div>
+            <h1 class="run-title" id="runTitle">Untitled paper</h1>
+          </div>
+          <div class="head-actions">
+            <div class="timer" id="runTimer">00:00</div>
+            <span class="pill" id="runStatus">Running</span>
+            <button class="btn danger" id="btnCancel"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop</button>
+          </div>
+        </header>
+
+        <div class="card stepper-card">
+          <div class="stepper" id="stepper"></div>
+          <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+        </div>
+
+        <div class="banner success hidden" id="doneBanner">
+          <div class="banner-icon"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></div>
+          <div class="banner-text"><b>Your paper is ready.</b><span>Compiled PDF and LaTeX sources are saved in the run folder.</span></div>
+          <button class="btn primary" id="btnViewResult">View paper</button>
+        </div>
+        <div class="banner error hidden" id="failBanner">
+          <div class="banner-icon"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div>
+          <div class="banner-text"><b id="failTitle">The run did not finish.</b><span id="failText">Check the log below for the error.</span></div>
+          <button class="btn subtle" id="btnOpenRunFolder">Open folder</button>
+        </div>
+
+        <div class="card console-card">
+          <div class="console-head">
+            <div class="tabs" id="logTabs">
+              <button class="tab active" data-filter="all">All</button>
+              <button class="tab" data-filter="outline">Outline</button>
+              <button class="tab" data-filter="literature">Literature</button>
+              <button class="tab" data-filter="plotting">Figures</button>
+              <button class="tab" data-filter="writing">Writing</button>
+              <button class="tab" data-filter="refinement">Refinement</button>
+            </div>
+            <div class="console-tools">
+              <label class="check"><input type="checkbox" id="autoScroll" checked> Follow</label>
+              <button class="btn tiny ghost" id="btnCopyLog">Copy</button>
+            </div>
+          </div>
+          <div class="console" id="console"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- LIBRARY ---------- -->
+    <section class="view" id="view-library">
+      <header class="page-head">
+        <div>
+          <div class="eyebrow">Library</div>
+          <h1>Your papers</h1>
+        </div>
+        <div class="head-actions">
+          <input class="input search" id="libSearch" placeholder="Search papers…">
+          <button class="btn subtle" id="btnOpenRoot"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open folder</button>
+        </div>
+      </header>
+      <div class="lib-grid" id="libGrid"></div>
+      <div class="empty-state hidden" id="libEmpty">
+        <div class="empty-icon"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
+        <h2>No papers yet</h2>
+        <p>Finished and in-progress manuscripts show up here.</p>
+        <button class="btn primary" data-goto="compose">Compose your first paper</button>
+      </div>
+    </section>
+
+    <!-- ---------- RESULT ---------- -->
+    <section class="view" id="view-result">
+      <header class="page-head">
+        <div>
+          <button class="back" data-goto="library"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Library</button>
+          <h1 class="run-title" id="resTitle">Paper</h1>
+          <div class="meta-line" id="resMeta"></div>
+        </div>
+        <div class="head-actions">
+          <button class="btn primary" id="btnOpenPdf"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Open PDF</button>
+          <button class="btn subtle" id="btnExport"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>Export LaTeX</button>
+          <button class="btn subtle icon" id="btnResFolder" title="Open run folder"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+          <button class="btn ghost icon danger-text" id="btnDelete" title="Delete run"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button>
+        </div>
+      </header>
+
+      <div class="tabs big" id="resTabs">
+        <button class="tab active" data-pane="pages">Pages</button>
+        <button class="tab" data-pane="figures">Figures</button>
+        <button class="tab" data-pane="refs">References <span class="count" id="refCount"></span></button>
+        <button class="tab" data-pane="outline">Outline</button>
+        <button class="tab" data-pane="log">Log</button>
+      </div>
+
+      <div class="pane active" id="pane-pages"><div class="pages-grid" id="pagesGrid"></div></div>
+      <div class="pane" id="pane-figures"><div class="figs-grid" id="figsGrid"></div></div>
+      <div class="pane" id="pane-refs">
+        <input class="input search wide" id="refSearch" placeholder="Filter references by title, author, key…">
+        <div class="ref-list" id="refList"></div>
+      </div>
+      <div class="pane" id="pane-outline"><div class="card tree" id="outlineTree"></div></div>
+      <div class="pane" id="pane-log"><div class="console tall" id="resLog"></div></div>
+    </section>
+
+    <!-- ---------- SETTINGS ---------- -->
+    <section class="view" id="view-settings">
+      <header class="page-head">
+        <div>
+          <div class="eyebrow">Preferences</div>
+          <h1>Settings</h1>
+        </div>
+        <div class="head-actions">
+          <button class="btn primary" id="btnSaveSettings"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>Save changes</button>
+        </div>
+      </header>
+
+      <div class="settings-grid">
+        <div class="card">
+          <h3 class="panel-title">Model access</h3>
+          <p class="muted">Keys are encrypted with Windows DPAPI and only readable by your Windows account. Gemini is the default; OpenAI is used when you pick a <code>gpt-*</code> / <code>o3*</code> model.</p>
+          <label class="field-label">Gemini API key</label>
+          <div class="secret"><input class="input" type="password" id="s_GEMINI_API_KEY" placeholder="AIza…" autocomplete="off"><button class="eye" tabindex="-1">Show</button></div>
+          <a class="link" href="#" data-url="https://aistudio.google.com/apikey">Get a Gemini key →</a>
+
+          <label class="field-label">OpenAI API key <span class="optional">optional</span></label>
+          <div class="secret"><input class="input" type="password" id="s_OPENAI_API_KEY" placeholder="sk-…" autocomplete="off"><button class="eye" tabindex="-1">Show</button></div>
+
+          <details class="advanced">
+            <summary>Use Vertex AI instead</summary>
+            <p class="muted small">Requires Google Cloud application-default credentials (<code>gcloud auth application-default login</code>). Takes priority over the Gemini key.</p>
+            <div class="two-col">
+              <div><label class="field-label">Project ID</label><input class="input" id="s_VERTEX_AI_PROJECT"></div>
+              <div><label class="field-label">Location</label><input class="input" id="s_VERTEX_AI_LOCATION" placeholder="global"></div>
+            </div>
+          </details>
+        </div>
+
+        <div class="card">
+          <h3 class="panel-title">Literature search</h3>
+          <p class="muted">A Semantic Scholar key is optional but strongly recommended — without it searches are heavily rate-limited.</p>
+          <label class="field-label">Semantic Scholar API key</label>
+          <div class="secret"><input class="input" type="password" id="s_SEMANTIC_SCHOLAR_API_KEY" autocomplete="off"><button class="eye" tabindex="-1">Show</button></div>
+          <a class="link" href="#" data-url="https://www.semanticscholar.org/product/api#api-key-form">Request a free key →</a>
+        </div>
+
+        <div class="card">
+          <h3 class="panel-title">LaTeX engine</h3>
+          <div class="latex-status" id="latexStatus"></div>
+          <label class="field-label">Custom TeX bin folder <span class="optional">optional</span></label>
+          <div class="row-input">
+            <input class="input" id="s_latex_bin_dir" placeholder="Auto-detect (MiKTeX / TeX Live)">
+            <button class="btn tiny subtle" data-browse="s_latex_bin_dir">Browse</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="panel-title">Workspace</h3>
+          <label class="field-label">Papers folder</label>
+          <div class="row-input">
+            <input class="input" id="s_output_root">
+            <button class="btn tiny subtle" data-browse="s_output_root">Browse</button>
+          </div>
+          <label class="field-label">Appearance</label>
+          <div class="segmented" id="themeSeg">
+            <button data-value="dark">Dark</button>
+            <button data-value="light">Light</button>
+          </div>
+        </div>
+      </div>
+      <p class="fine center">PaperOrchestra Studio is an unofficial desktop front-end for <a href="#" class="link" data-url="https://github.com/google-research/paper-orchestra">google-research/paper-orchestra</a> (Apache-2.0).</p>
+    </section>
+  </main>
+</div>
+
+<datalist id="modelList">
+  <option value="gemini-3.1-pro-preview">
+  <option value="gemini-3-flash-preview">
+  <option value="gpt-5">
+</datalist>
+<datalist id="imageModelList">
+  <option value="gemini-3-pro-image-preview">
+</datalist>
+
+<div class="lightbox hidden" id="lightbox"><img id="lightboxImg" alt=""></div>
+<div class="toasts" id="toasts"></div>
+<div class="boot" id="boot"><div class="spinner"></div></div>
+
+<script src="app.js"></script>
+</body>
+</html>
