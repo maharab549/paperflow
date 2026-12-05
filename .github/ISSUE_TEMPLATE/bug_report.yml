@@ -1,0 +1,60 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to report this! Please **remove API keys** from anything you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Compose
+        2. Load the example
+        3. Click Compose paper
+        4. …
+  - type: input
+    id: version
+    attributes:
+      label: PaperFlow version
+      description: Shown at the bottom of the sidebar, e.g. v1.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux (x86_64)
+        - Linux (ARM64)
+        - macOS (Apple silicon)
+        - macOS (Intel)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Pipeline / paper generation
+        - LaTeX / PDF compilation
+        - User interface
+        - Updates / installation
+        - Settings / API keys
+        - Other
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: From the run's **Log** tab, or `pipeline.log` in the run folder. API keys are redacted automatically, but please double-check.
+      render: text

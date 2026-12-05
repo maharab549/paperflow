@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/maharab549/paperflow/security/advisories/new
+    about: Please report security issues privately.
+  - name: Pipeline behaviour (prompts, agents)
+    url: https://github.com/google-research/paper-orchestra/issues
+    about: Questions about the research pipeline itself can also go to upstream PaperOrchestra.

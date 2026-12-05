@@ -1,0 +1,43 @@
+[package]
+name = "paperflow"
+version = "1.0.1"
+edition = "2024"
+rust-version = "1.88"
+description = "Turn a research idea and an experiment log into a full LaTeX paper: a native desktop app for google-research/paper-orchestra."
+license = "Apache-2.0"
+repository = "https://github.com/maharab549/paperflow"
+readme = "README.md"
+keywords = ["research", "latex", "llm", "paper-writing", "gemini"]
+categories = ["science", "text-processing", "gui"]
+publish = false
+
+[dependencies]
+anyhow = "1.0.105"
+base64 = "0.23.1"
+chrono = "0.4.45"
+eframe = { version = "0.35.0", default-features = false, features = ["glow", "default_fonts", "persistence", "x11", "wayland"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+pdfium-render = "0.9.6"
+plotters = { version = "0.3.7", default-features = false, features = ["bitmap_backend", "bitmap_encoder", "ttf", "all_series", "all_elements", "full_palette"] }
+regex = "1.13.2"
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json"] }
+rfd = "0.18.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+sha2 = "0.10"
+zip = "9.9.0"
+
+# Windows: system TLS (SChannel) + Win32 APIs (DPAPI, shell, message box)
+[target.'cfg(windows)'.dependencies]
+reqwest = { version = "0.13.5", default-features = false, features = ["native-tls"] }
+windows = { version = "0.101.0", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_UI_Shell", "Win32_System_Memory", "Win32_UI_WindowsAndMessaging", "Win32_System_Com", "Win32_System_Diagnostics_Debug"] }
+
+# Linux / macOS: pure-Rust TLS, so no OpenSSL headers are needed to build
+[target.'cfg(not(windows))'.dependencies]
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1.34"
+
+[lints.clippy]
+type_complexity = "allow"

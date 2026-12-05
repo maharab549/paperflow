@@ -1,22 +1,14 @@
 @echo off
-REM One-click build of PaperOrchestraStudio.exe
+REM Builds dist\PaperFlow.exe (Windows). Needs the Rust toolchain: https://rustup.rs
 setlocal
 cd /d "%~dp0"
 
-if not exist upstream (
-  git clone --depth 1 https://github.com/google-research/paper-orchestra upstream || goto :err
-)
-if not exist .venv (
-  python -m venv .venv || goto :err
-  .venv\Scripts\python -m pip install --upgrade pip
-  .venv\Scripts\pip install -r upstream\requirements.txt pywebview pyinstaller || goto :err
-)
-
-cd app
-..\.venv\Scripts\pyinstaller --noconfirm --clean --distpath ..\dist --workpath ..\build PaperOrchestraStudio.spec || goto :err
-cd ..
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\fetch-deps.ps1 || goto :err
+cargo build --release --locked || goto :err
+if not exist dist mkdir dist
+copy /y target\release\paperflow.exe dist\PaperFlow.exe >nul || goto :err
 echo.
-echo Built: %CD%\dist\PaperOrchestraStudio.exe
+echo Built: %CD%\dist\PaperFlow.exe
 exit /b 0
 
 :err

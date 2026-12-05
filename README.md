@@ -1,79 +1,181 @@
+<div align="center">
+
+<img src="docs/images/logo.png" width="96" alt="PaperFlow logo">
+
 # PaperFlow
 
-**Turn a research idea and an experiment log into a full LaTeX paper.** PaperFlow is a native Windows desktop app for [google-research/paper-orchestra](https://github.com/google-research/paper-orchestra), the multi-agent pipeline that plans, researches, writes and reviews a paper for you.
+**Turn a research idea and an experiment log into a complete, cited LaTeX paper.**
 
-It is **one `.exe`** (about 25 MB). You don't need to install Python, conda or a browser runtime, and it updates itself.
+A fast, native desktop app for [google-research/paper-orchestra](https://github.com/google-research/paper-orchestra), the multi-agent pipeline that outlines, researches, illustrates, writes and peer-reviews a paper for you.
+
+[![CI](https://github.com/maharab549/paperflow/actions/workflows/ci.yml/badge.svg)](https://github.com/maharab549/paperflow/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/maharab549/paperflow?color=cc785c&label=release)](https://github.com/maharab549/paperflow/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/maharab549/paperflow/total?color=5db8a6)](https://github.com/maharab549/paperflow/releases)
+[![License](https://img.shields.io/github/license/maharab549/paperflow?color=6c6a64)](LICENSE)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-3d3d3a)
+![Rust](https://img.shields.io/badge/built%20with-Rust-a9583e)
+
+[**Download**](#download) · [Quick start](#quick-start) · [Features](#features) · [Build from source](#build-from-source) · [Contributing](.github/CONTRIBUTING.md)
+
+<img src="docs/images/home.png" alt="PaperFlow home screen" width="100%">
+
+</div>
+
+## Why PaperFlow?
+
+PaperOrchestra is a powerful research pipeline, but it's a Python command-line tool with many moving parts. PaperFlow wraps it in an app you can simply download and run:
+
+- **One file, nothing to install.** A single ~25 MB binary. You don't need Python, conda, Node or a browser runtime.
+- **Everything visible.** Watch every agent work live, along with token usage, estimated cost and the time each stage takes.
+- **Your papers, organized.** A library of every run, with page previews, figures, citations, reviewer scores and an in-app LaTeX editor.
+- **Always current.** The app updates itself from this repository with one click, and every download is verified by SHA-256.
+- **Private by design.** API keys never leave your machine, and on Windows they're encrypted with DPAPI.
 
 ## Download
 
-**[⬇ Download PaperFlow.exe](https://github.com/maharab549/paperflow/raw/main/dist/PaperFlow.exe)**. You can also get it from the [Releases page](https://github.com/maharab549/paperflow/releases).
+| Platform | Download | Notes |
+|---|---|---|
+| **Windows 10 / 11** (x64) | [**PaperFlow.exe**](https://github.com/maharab549/paperflow/releases/latest/download/PaperFlow.exe) | Double-click to run. |
+| **Linux** (x86_64) | [PaperFlow-linux-x86_64](https://github.com/maharab549/paperflow/releases/latest/download/PaperFlow-linux-x86_64) | glibc 2.35+ (Ubuntu 22.04, Debian 12, Fedora 36 or newer) |
+| **Linux** (ARM64) | [PaperFlow-linux-aarch64](https://github.com/maharab549/paperflow/releases/latest/download/PaperFlow-linux-aarch64) | Raspberry Pi 5, ARM laptops and servers |
+| **macOS** (Apple silicon) | [PaperFlow-macos-aarch64](https://github.com/maharab549/paperflow/releases/latest/download/PaperFlow-macos-aarch64) | M1 or newer |
+| **macOS** (Intel) | [PaperFlow-macos-x86_64](https://github.com/maharab549/paperflow/releases/latest/download/PaperFlow-macos-x86_64) | |
 
-Save it somewhere you own, such as Desktop, Documents or Downloads, and double-click it. Windows SmartScreen may warn about an unknown publisher. If it does, click **More info → Run anyway**.
+All files and their SHA-256 checksums are on the [Releases page](https://github.com/maharab549/paperflow/releases/latest).
 
-### Automatic updates
+<details>
+<summary><b>Linux / macOS: one-line install</b></summary>
 
-PaperFlow checks this repository each time it starts. When a newer version is published, an **Update available** card appears in the sidebar. Click **Update now** and then **Restart now**, and you're on the new version. Your papers and settings are kept.
+```bash
+curl -fsSL https://raw.githubusercontent.com/maharab549/paperflow/main/scripts/install.sh | bash
+```
 
-- Every download is checked against a SHA-256 hash before it replaces the app. If GitHub is slow or a download is interrupted, PaperFlow retries and falls back to the Release copy. If it still fails, your current version keeps working and you can click **Try again**.
-- To turn off the startup check, go to **Settings → Updates**. You can still use **Check now** there.
+The script detects your OS and CPU, verifies the checksum, and installs to `~/.local/bin/paperflow`. On Linux it also adds an app-menu entry. Nothing needs `sudo`.
 
-## Getting started
+To install manually instead, run `chmod +x PaperFlow-*` and start the file. On macOS, the first time you run a downloaded copy, clear the quarantine flag with `xattr -d com.apple.quarantine PaperFlow-macos-*`, because the binary isn't notarized.
+</details>
 
-1. **Settings** → paste a **Gemini API key** ([get one free](https://aistudio.google.com/apikey)) and click **Test connection**. An OpenAI key or Vertex AI also works. A **Semantic Scholar key** is optional but recommended.
-2. Install **LaTeX** once: [MiKTeX](https://miktex.org/download). During setup, choose *Install missing packages on-the-fly: Yes*. PaperFlow finds it automatically.
-3. **Compose** → write or import your idea and experiment log, drop in figures with captions, pick a CVPR / ICLR / custom template, then click **Compose paper** (Ctrl+Enter).
-4. **Live run** shows each agent working (Outline → Literature → Figures → Writing → Refinement) along with token usage, estimated cost and timing.
-5. **Library** keeps every paper. Open one to see the pages, figures, citations, the reviewer scores for each revision, the outline and the log. You can edit the LaTeX and recompile in the app, open the PDF, or export an Overleaf-ready zip.
+<details>
+<summary><b>Windows: "Windows protected your PC"?</b></summary>
 
-Papers are saved to `Documents\PaperOrchestra\<date>_<title>\`. Settings live in `%APPDATA%\PaperOrchestra`. API keys there are encrypted with Windows DPAPI, so only your Windows account can read them.
+SmartScreen warns about apps that aren't code-signed. Click **More info → Run anyway**. Keep `PaperFlow.exe` in a folder you own (Desktop, Documents or Downloads) so it can update itself.
+</details>
+
+## Quick start
+
+1. **Add a model key.** Open **Settings**, paste a [Gemini API key](https://aistudio.google.com/apikey) (free tier available) and click **Test connection**. OpenAI and Vertex AI also work. A [Semantic Scholar key](https://www.semanticscholar.org/product/api#api-key-form) is optional but avoids rate limits.
+2. **Install LaTeX** once, to compile the PDF:
+   - Windows: [MiKTeX](https://miktex.org/download) (enable *install missing packages on the fly*)
+   - macOS: [MacTeX](https://www.tug.org/mactex/), or `brew install --cask mactex-no-gui`
+   - Linux: `sudo apt install texlive-latex-extra texlive-bibtex-extra texlive-fonts-recommended`
+3. **Compose.** Describe your idea and paste your experiment log (Markdown is fine). Drop in figures with captions, pick a template (CVPR, ICLR or your own) and press **Ctrl+Enter**.
+4. **Watch it write.** A full run takes about 30–60 minutes. When it finishes, open the PDF, tweak the LaTeX and recompile, or export an Overleaf-ready zip.
+
+> **Tip:** Not sure what to write? Click **Try the example** on the Home screen to load a complete sample project.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Idea + experiment log<br/>+ figures] --> B[Outline agent]
+    B --> C[Literature agent<br/>Google Search + Semantic Scholar]
+    B --> D[Figure agent<br/>native charts + AI diagrams]
+    C --> E[Section writer]
+    D --> E
+    E --> F[LaTeX → PDF]
+    F --> G{Reviewer ensemble}
+    G -- score improves --> E
+    G -- done --> H[Final paper]
+```
+
+Every agent is a faithful port of the original PaperOrchestra prompts and logic. Three simulated reviewers and a meta-reviewer score each revision, and a change is kept only if the score improves.
 
 ## Features
 
-- **Full pipeline in Rust.** Every agent is ported from the original: outline, literature discovery with Google Search grounding plus Semantic Scholar verification, section writing, and the review/refine loop with reviewer ensembles.
-- **Native charts.** The model describes each plot (bar, grouped, stacked, line, scatter, area, radar, heatmap, multi-panel) and PaperFlow draws it with `plotters`. Diagrams use Gemini image generation.
-- **Home dashboard**, **command palette** (Ctrl+K) and keyboard shortcuts (Ctrl+1–5, Ctrl+N, Ctrl+S, F5).
-- **Review analytics:** score charts across revisions, plus strengths and weaknesses from each review.
-- **LaTeX editor** with syntax colouring, Save & recompile, and readable compile errors.
-- **Library** with page thumbnails, status filters, sorting, and **Reuse inputs** to start a variation of an earlier paper.
-- **Design:** a calm cream interface with serif headlines and dark code panels, plus a warm dark mode.
+<table>
+<tr>
+<td width="50%"><img src="docs/images/review.png" alt="Review analytics"><br><b>Review analytics.</b> Score trend across revisions, sub-scores, and every reviewer's strengths and weaknesses.</td>
+<td width="50%"><img src="docs/images/latex.png" alt="LaTeX editor"><br><b>LaTeX editor.</b> Syntax highlighting, Save & recompile, and readable compile errors, all without leaving the app.</td>
+</tr>
+<tr>
+<td><img src="docs/images/library.png" alt="Library"><br><b>Library.</b> Every run with page thumbnails, status filters, sorting, and one-click <i>Reuse inputs</i>.</td>
+<td><img src="docs/images/stats.png" alt="Usage stats"><br><b>Usage & cost.</b> Tokens per model and time per agent, with a cost estimate at your own prices.</td>
+</tr>
+<tr>
+<td><img src="docs/images/compose.png" alt="Compose"><br><b>Compose.</b> Import Markdown, drag in figures, pick templates and models. A readiness checklist shows what's missing.</td>
+<td><img src="docs/images/review-dark.png" alt="Dark mode"><br><b>Cream & dark themes.</b> A calm editorial design with serif headlines, plus a warm dark mode.</td>
+</tr>
+</table>
 
-## For maintainers
+**Also:**
+- Command palette (**Ctrl/⌘+K**) and keyboard shortcuts for every screen.
+- Native charts: the model describes each plot (bar, line, scatter, radar, heatmap, multi-panel and more) and PaperFlow renders it in Rust, so no Python plotting stack is needed.
+- Live progress in the window title, with a notification sound when a run finishes.
+- Connection tests for Gemini, OpenAI and Semantic Scholar.
+- Overleaf-ready LaTeX export.
 
-### Build
+## Automatic updates
 
-```bat
-build_rust.bat
+PaperFlow checks this repository when it starts. When a new version is out, an **Update available** card appears. Click **Update now** and then **Restart now**, and your papers and settings are kept.
+
+Updates are built to fail safe:
+- Every download is verified against the SHA-256 hash published in [`latest.json`](latest.json).
+- If a download fails, PaperFlow retries and then falls back to a second source (the Release assets).
+- If anything goes wrong, your current version keeps working and you can click **Try again**.
+
+You can turn off the startup check in **Settings → Updates**.
+
+## Where your data lives
+
+| | Windows | Linux | macOS |
+|---|---|---|---|
+| Papers | `Documents\PaperOrchestra` | `~/Documents/PaperFlow` | `~/Documents/PaperFlow` |
+| Settings | `%APPDATA%\PaperOrchestra` | `~/.config/paperflow` | `~/Library/Application Support/PaperFlow` |
+| API keys | DPAPI-encrypted | file readable only by you (`0600`) | file readable only by you (`0600`) |
+
+API keys are only ever sent to the model provider you configured.
+
+## Build from source
+
+You need [Rust](https://rustup.rs) 1.88 or newer and Git.
+
+```bash
+git clone https://github.com/maharab549/paperflow
+cd paperflow
+./build.sh          # Linux / macOS  →  dist/PaperFlow-<os>-<arch>
+build.bat           # Windows        →  dist\PaperFlow.exe
 ```
 
-The build needs the [Rust toolchain](https://rustup.rs). The script fetches the upstream repo (for the LaTeX templates and example) and PDFium if they're missing, then writes `dist\PaperFlow.exe`.
+The scripts fetch two pinned build inputs: the upstream LaTeX templates and a prebuilt PDFium. Then they run `cargo build --release`. On Linux no `-dev` packages are needed. See [docs/BUILDING.md](docs/BUILDING.md) for details, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for a tour of the code.
 
-### Publish an update
+## Project layout
 
-```bat
-publish.bat 1.0.1 "What changed in this version"
+```text
+src/
+  main.rs          entry point (GUI, or the pipeline child process with --pipeline)
+  gui/             egui interface: views, design system, command palette, updater UI
+  agents/          outline, literature, plotting (native charts), writing, refinement
+  llm.rs           Gemini / OpenAI / Vertex clients with retries and usage tracking
+  pdf.rs           PDFium rendering and LaTeX compilation
+  runs.rs          run management, live log protocol, library
+  platform.rs      everything OS-specific (folders, secrets, processes, fonts, LaTeX)
+  update.rs        self-updater
+prompts/           agent prompts (ported from PaperOrchestra)
+scripts/           fetch-deps, install, publish
+docs/              architecture, building, releasing
+legacy/            earlier Python/WebView edition (unmaintained)
 ```
 
-The script does the following:
+## Contributing
 
-1. Sets the version in `rust/Cargo.toml`.
-2. Builds `dist\PaperFlow.exe`.
-3. Writes `latest.json`, which holds the version, a download link pinned to the tag, the SHA-256 hash and the notes.
-4. Commits, tags `v1.0.1` and pushes.
+Bug reports, ideas and pull requests are welcome. Please read the [contributing guide](.github/CONTRIBUTING.md) and the [code of conduct](.github/CODE_OF_CONDUCT.md). To report a security issue, follow [SECURITY.md](.github/SECURITY.md).
 
-After that, GitHub Actions attaches the exe to a Release. Every installed copy sees the update the next time it starts. GitHub's raw file cache can delay this by up to about 5 minutes.
+## Acknowledgements
 
-Always publish with a **higher** version number. Installed copies only update when the version in `latest.json` is newer than their own.
+PaperFlow is an independent, unofficial front-end. The research pipeline, prompts and LaTeX templates come from [PaperOrchestra](https://github.com/google-research/paper-orchestra) by Google Research (Apache-2.0). PDF rendering uses [PDFium](https://pdfium.googlesource.com/pdfium/) via [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries). The UI is built with [egui](https://github.com/emilk/egui).
 
-### Layout
+## License
 
-| Path | What |
-|---|---|
-| `rust/src/` | The app: `gui/` (egui UI), `agents/` (pipeline agents), `llm.rs`, `pdf.rs`, `runs.rs`, `update.rs` (self-updater) |
-| `rust/prompts/` | Agent prompts |
-| `dist/PaperFlow.exe` | The published build |
-| `latest.json` | Update manifest that installed apps read |
-| `app/` | Earlier Python/WebView edition (build with `build.bat`; its exe is too large to commit) |
+[Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for third-party attributions.
 
-## Credits
-
-This is an unofficial front-end. The PaperOrchestra pipeline, prompts and LaTeX templates are © Google LLC and licensed under [Apache-2.0](https://github.com/google-research/paper-orchestra/blob/main/LICENSE).
+Papers you generate are yours. Please check your venue's policy on AI-assisted writing, and always verify citations and results before you submit.

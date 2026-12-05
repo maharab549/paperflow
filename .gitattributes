@@ -1,4 +1,7 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
 *.exe binary
 *.png binary
 *.ico binary
-latest.json text eol=lf
+*.ttf binary

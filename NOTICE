@@ -1,0 +1,20 @@
+PaperFlow
+Copyright 2026 PaperFlow contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes software and content from the following projects:
+
+PaperOrchestra (https://github.com/google-research/paper-orchestra)
+  Copyright Google LLC. Licensed under the Apache License, Version 2.0.
+  The agent prompts in prompts/ and the pipeline logic in src/agents/ are
+  ports of PaperOrchestra. The LaTeX templates and example are embedded
+  into the binary at build time.
+
+PDFium (https://pdfium.googlesource.com/pdfium/)
+  Copyright The PDFium Authors. Licensed under the BSD 3-Clause License.
+  Prebuilt binaries from https://github.com/bblanchon/pdfium-binaries
+  are embedded into the binary at build time.
+
+Rust crate dependencies are listed in Cargo.lock; each is used under its
+own license (predominantly MIT and/or Apache-2.0).
