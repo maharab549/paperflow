@@ -83,13 +83,18 @@ impl StudioApp {
     // =====================================================================
     pub(super) fn poll_background(&mut self, ctx: &egui::Context) {
         while let Ok((k, r)) = self.tests_rx.try_recv() {
-            self.tests.insert(
-                k,
-                match r {
-                    Ok(m) => TestState::Ok(m),
-                    Err(e) => TestState::Err(e),
-                },
-            );
+            let state = match r {
+                Ok((m, models)) => {
+                    if !models.is_empty() {
+                        self.fetched_models.insert(k, models);
+                        let cache: crate::models::Cache = self.fetched_models.iter().map(|(k, v)| (k.to_string(), v.clone())).collect();
+                        let _ = crate::models::save_cache(&cache);
+                    }
+                    TestState::Ok(m)
+                }
+                Err(e) => TestState::Err(e),
+            };
+            self.tests.insert(k, state);
         }
         while let Ok((dir, thumb)) = self.thumbs.rx.try_recv() {
             self.thumbs.busy = self.thumbs.busy.saturating_sub(1);
@@ -430,7 +435,7 @@ impl StudioApp {
         let durations: Vec<f64> = self.runs.iter().filter(|r| r.status == "done").filter_map(|r| r.ended.map(|e| e - r.started)).collect();
         let avg = if durations.is_empty() { None } else { Some(durations.iter().sum::<f64>() / durations.len() as f64) };
         let tokens = self.runs.iter().fold((0u64, 0u64), |a, r| (a.0 + r.tokens.0, a.1 + r.tokens.1));
-        let cost = self.settings.cost(tokens.0, tokens.1);
+        let cost: f64 = self.runs.iter().map(|r| self.settings.usage_cost(r.usage_models.iter().map(|(m, i, o)| (m.as_str(), *i, *o)))).sum();
 
         let mut new_paper = false;
         let mut example = false;
@@ -555,7 +560,7 @@ impl StudioApp {
                 ui.label(RichText::new("Write your first paper in three steps").font(semi(16.0)).color(p.text));
                 ui.add_space(4.0);
                 for (n, t, d) in [
-                    ("1", "Add your Gemini key", "Settings → Model provider. Keys never leave this computer."),
+                    ("1", "Add a model API key", "Gemini, Claude, OpenAI, DeepSeek, Qwen, Ollama… in Settings. Keys never leave this computer."),
                     ("2", "Describe idea & results", "Paste notes or import Markdown, drop in any figures."),
                     ("3", "Click Write paper", "Agents outline, research, plot, write and refine. You get a PDF."),
                 ] {
@@ -713,7 +718,7 @@ impl StudioApp {
         let usage: Vec<(String, (u64, u64, u64))> = st.usage.iter().map(|(k, v)| (k.clone(), *v)).collect();
         let times: Vec<(&str, Option<(f64, Option<f64>)>)> = STAGES.iter().map(|s| (*s, st.stage_times.get(*s).copied())).collect();
         drop(st);
-        let cost = self.settings.cost(i, o);
+        let cost = self.settings.usage_cost(usage.iter().map(|(m, (i, o, _))| (m.as_str(), *i, *o)));
         ScrollArea::vertical().id_salt("insights").auto_shrink([false, false]).show(ui, |ui| {
             card(ui, p, |ui| {
                 card_title(ui, p, "Usage", "Live token count from the model APIs");
@@ -1098,7 +1103,7 @@ impl StudioApp {
                         p,
                         "Token usage & cost",
                         &format!(
-                            "Estimate at ${:.2} / ${:.2} per 1M input / output tokens (change in Settings)",
+                            "Estimate from each model's list price; ${:.2} / ${:.2} per 1M tokens for models without one (change in Settings)",
                             self.settings.price_in, self.settings.price_out
                         ),
                     );
@@ -1110,6 +1115,7 @@ impl StudioApp {
                                 }
                                 ui.end_row();
                                 let mut tot = (0u64, 0u64, 0u64);
+                                let mut tot_cost = 0.0;
                                 for (model, v) in m {
                                     let (i, o, c) = (v["input"].as_u64().unwrap_or(0), v["output"].as_u64().unwrap_or(0), v["calls"].as_u64().unwrap_or(0));
                                     tot = (tot.0 + i, tot.1 + o, tot.2 + c);
@@ -1117,14 +1123,16 @@ impl StudioApp {
                                     ui.label(c.to_string());
                                     ui.label(fmt_tokens(i));
                                     ui.label(fmt_tokens(o));
-                                    ui.label(format!("${:.2}", self.settings.cost(i, o)));
+                                    let c_model = self.settings.model_cost(model, i, o);
+                                    tot_cost += c_model;
+                                    ui.label(format!("${c_model:.2}"));
                                     ui.end_row();
                                 }
                                 ui.label(RichText::new("Total").font(semi(13.0)));
                                 ui.label(RichText::new(tot.2.to_string()).font(semi(13.0)));
                                 ui.label(RichText::new(fmt_tokens(tot.0)).font(semi(13.0)));
                                 ui.label(RichText::new(fmt_tokens(tot.1)).font(semi(13.0)));
-                                ui.label(RichText::new(format!("${:.2}", self.settings.cost(tot.0, tot.1))).font(semi(13.0)).color(p.accent));
+                                ui.label(RichText::new(format!("${tot_cost:.2}")).font(semi(13.0)).color(p.accent));
                                 ui.end_row();
                             });
                         }
@@ -1192,10 +1200,11 @@ impl StudioApp {
                 (!s.vertex_project.trim().is_empty() && !s.vertex_location.trim().is_empty() && s.gemini_key.trim().is_empty())
                     .then(|| (s.vertex_project.trim().to_string(), s.vertex_location.trim().to_string())),
             ),
-            "openai" => (s.openai_key.clone(), None),
-            _ => (s.s2_key.clone(), None),
+            "s2" => (s.s2_key.clone(), None),
+            id => (s.key(id).to_string(), None),
         };
-        let can = which == "s2" || !key.trim().is_empty() || vertex.is_some();
+        let base = s.base_url(which).to_string();
+        let can = which == "s2" || vertex.is_some() || s.provider_ready(which);
         ui.horizontal(|ui| {
             let running = matches!(self.tests.get(which), Some(TestState::Running));
             if running {
@@ -1206,7 +1215,7 @@ impl StudioApp {
                 let tx = self.tests_tx.clone();
                 let ctx = ui.ctx().clone();
                 std::thread::spawn(move || {
-                    let r = crate::llm::test_connection(which, &key, vertex.as_ref().map(|(a, b)| (a.as_str(), b.as_str())));
+                    let r = crate::llm::test_connection(which, &key, &base, vertex.as_ref().map(|(a, b)| (a.as_str(), b.as_str())));
                     let _ = tx.send((which, r));
                     ctx.request_repaint();
                 });

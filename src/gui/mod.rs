@@ -547,8 +547,11 @@ pub struct StudioApp {
     was_running: bool,
     last_title: String,
     pub tests: HashMap<&'static str, extras::TestState>,
-    pub tests_rx: Receiver<(&'static str, Result<String, String>)>,
-    pub tests_tx: Sender<(&'static str, Result<String, String>)>,
+    pub tests_rx: Receiver<(&'static str, Result<(String, Vec<crate::models::ModelInfo>), String>)>,
+    pub tests_tx: Sender<(&'static str, Result<(String, Vec<crate::models::ModelInfo>), String>)>,
+    /// Models reported by each provider's "Test connection" (persisted in models_cache.json),
+    /// offered in the model pickers and used for limits and prices.
+    pub fetched_models: HashMap<&'static str, Vec<crate::models::ModelInfo>>,
     pub artifacts: extras::LiveArtifacts,
     pub thumbs: extras::Thumbs,
     pub tex: Option<extras::TexEditor>,
@@ -606,6 +609,7 @@ impl StudioApp {
             tests: HashMap::new(),
             tests_rx,
             tests_tx,
+            fetched_models: crate::models::load_cache().into_iter().filter_map(|(k, v)| Some((crate::providers::get(&k)?.id, v))).collect(),
             artifacts: Default::default(),
             thumbs: extras::Thumbs::new(),
             tex: None,
@@ -619,7 +623,7 @@ impl StudioApp {
             app.check_updates(false);
         }
         if first_run {
-            app.toast("Welcome! Add a Gemini API key to get started.", ToastKind::Info);
+            app.toast("Welcome! Add a model provider API key to get started.", ToastKind::Info);
         }
         // Developer hook for UI testing: PO_DEV_VIEW=home|library|library-list|palette=<query>|result=<run folder>[:<tab>]
         if let Ok(v) = std::env::var("PO_DEV_VIEW") {

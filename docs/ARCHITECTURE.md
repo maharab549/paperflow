@@ -18,7 +18,7 @@ sequenceDiagram
     participant M as Model APIs
     UI->>P: spawn `paperflow --pipeline run/gui_config.json`<br/>(API keys passed via environment)
     loop each agent
-        P->>M: requests (Gemini / OpenAI / Semantic Scholar)
+        P->>M: requests (model providers / Semantic Scholar)
         P-->>UI: stdout events
     end
     P-->>UI: exit code
@@ -43,7 +43,9 @@ The child reports progress over stdout with a tiny line protocol (`src/util.rs`)
 | `src/pipeline.rs` | Orchestrates the agents for one run (port of upstream's CLI). |
 | `src/agents/` | `literature.rs`, `plotting.rs` + `charts.rs` (native `plotters` renderer for model-described charts), `writing.rs`, `refinement.rs` (reviewer ensemble and accept/revert loop). |
 | `src/prompts.rs`, `prompts/` | Prompt templates, ported from PaperOrchestra. |
-| `src/llm.rs` | REST clients for Gemini, OpenAI and Vertex, with upstream's retry semantics and usage reporting. |
+| `src/providers.rs` | Provider registry (keys, endpoints, suggested models, concurrency defaults), routing from a model name to its provider, and presets. |
+| `src/models.rs` | Model capabilities (context window, output limit, vision, price) from a built-in table and the provider-reported `models_cache.json`. |
+| `src/llm.rs` | REST clients for Gemini / Vertex, Anthropic, native Ollama and OpenAI-compatible APIs (streaming, JSON mode), with upstream's retry semantics, per-provider concurrency limits, routing by vision and context size, a fallback chain and usage reporting. |
 | `src/scholar.rs` | Semantic Scholar verification of citations. |
 | `src/pdf.rs` | PDFium (embedded, extracted on first use) for text and page rendering; `pdflatex`/`bibtex` compilation. |
 | `src/runs.rs` | Starting and stopping runs, the event reader, run metadata, the library, recompilation and thumbnails. |

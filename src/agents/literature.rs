@@ -14,6 +14,16 @@ use crate::util::{self, jarr, jstr, pyformat, read_to_string};
 
 const DISCOVERY_MODEL: &str = "gemini-3-flash-preview";
 
+/// Model for candidate discovery: the configured one, else Gemini Flash with Google Search
+/// when Gemini is set up, else the writer model (with its provider's web search, if any).
+fn discovery_model(writer: &str) -> String {
+    let configured = std::env::var("PO_DISCOVERY_MODEL").unwrap_or_default();
+    if !configured.trim().is_empty() {
+        return configured.trim().to_string();
+    }
+    if llm::has_credentials(DISCOVERY_MODEL) { DISCOVERY_MODEL.to_string() } else { writer.to_string() }
+}
+
 #[derive(Clone)]
 struct Task {
     section: String,
@@ -157,7 +167,7 @@ fn collect_search_tasks(outline: &Value) -> Vec<Task> {
     tasks
 }
 
-fn discover_candidates(task: &Task, outline: &Value, cutoff: &str) -> Result<Vec<Value>> {
+fn discover_candidates(model: &str, task: &Task, outline: &Value, cutoff: &str) -> Result<Vec<Value>> {
     let core_problem =
         outline["intro_related_work_plan"]["introduction_strategy"].get("problem_gap_hypothesis").map(util::py_str).unwrap_or_else(|| "N/A".into());
     let schema = prompts::DISCOVERY_SCHEMA;
@@ -173,7 +183,7 @@ fn discover_candidates(task: &Task, outline: &Value, cutoff: &str) -> Result<Vec
         )
     };
     let opts = Opts { google_search: true, temperature: Some(if task.targeted { 0.1 } else { 0.4 }), ..Default::default() };
-    let v = llm::call_json(DISCOVERY_MODEL, &[Part::text(prompt)], &opts)?;
+    let v = llm::call_json(model, &[Part::text(prompt)], &opts)?;
     match v.get("candidates") {
         Some(Value::Array(a)) => Ok(a.clone()),
         Some(_) | None if v.is_object() => Ok(vec![]),
@@ -181,14 +191,14 @@ fn discover_candidates(task: &Task, outline: &Value, cutoff: &str) -> Result<Vec
     }
 }
 
-fn process_search_task(task: &Task, outline: &Value, cutoff: &str) -> Vec<Value> {
+fn process_search_task(model: &str, task: &Task, outline: &Value, cutoff: &str) -> Vec<Value> {
     if task.targeted {
         log!("   🎯 Targeted Search [{}]: '{}'", task.section, task.focus);
     } else {
         log!("   🔎 Exploration [{}]: '{}'", task.section, task.focus);
     }
     for _ in 0..3 {
-        if let Ok(c) = discover_candidates(task, outline, cutoff)
+        if let Ok(c) = discover_candidates(model, task, outline, cutoff)
             && !c.is_empty()
         {
             return c;
@@ -335,7 +345,13 @@ pub fn run(model: &str, paths: &LitPaths, outline_path: &Path, cutoff: &str) -> 
     tasks.retain(|t| seen_ids.insert(format!("{}:{}", t.section, t.focus)));
     log!("    -> Identified {} distinct search tasks.", tasks.len());
 
-    log!("   🔎 Phase 1a: Google Candidates Discovery (MaxPool=10)...");
+    let disc = discovery_model(model);
+    let searchable = matches!(crate::providers::resolve(&disc).0.id, "gemini" | "anthropic" | "openrouter");
+    log!("   🔎 Phase 1a: Candidates Discovery with {disc} (MaxPool=10)...");
+    if !searchable {
+        log!("   ⚠ {disc} has no built-in web search; candidates come from the model's own knowledge and are verified with Semantic Scholar.");
+    }
+    let disc = disc.as_str();
     let queue = Arc::new(Mutex::new(tasks.into_iter().enumerate().collect::<Vec<_>>()));
     let results: Arc<Mutex<Vec<(usize, Vec<Value>, Task)>>> = Arc::new(Mutex::new(Vec::new()));
     let stage = util::thread_stage();
@@ -346,7 +362,7 @@ pub fn run(model: &str, paths: &LitPaths, outline_path: &Path, cutoff: &str) -> 
                 util::set_thread_stage(&stage);
                 loop {
                     let Some((idx, task)) = queue.lock().unwrap().pop() else { break };
-                    let c = process_search_task(&task, outline, cutoff);
+                    let c = process_search_task(disc, &task, outline, cutoff);
                     results.lock().unwrap().push((idx, c, task));
                 }
             });

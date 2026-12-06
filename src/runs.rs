@@ -108,7 +108,7 @@ const HINTS: [(&str, &str); 7] = [
     ),
     (r"(?i)PERMISSION_DENIED|\b403\b", "The key or project doesn't have access to this model. Try another model in Compose."),
     (r"(?i)is not found for API version|model_not_found|models/\S+ is not found|NOT_FOUND", "That model name was not found. Pick another model in Compose."),
-    (r"must be set to use (Gemini|OpenAI) models", "No key configured for the chosen model provider. Add it in Settings."),
+    (r"must be set to use .* models", "No key configured for the chosen model provider. Add it in Settings."),
     (
         r"PDF Generation Failed|failed to compile|failed to produce final PDF",
         "LaTeX compilation failed. Make sure a LaTeX distribution (MiKTeX, TeX Live or MacTeX) is installed with the needed packages.",
@@ -125,7 +125,14 @@ pub fn start_run(settings: &Settings, input: ComposeInput, repaint: egui::Contex
         bail!("Both the research idea and the experimental log are required.");
     }
     if !settings.has_llm_key() {
-        bail!("Add a Gemini or OpenAI API key in Settings first.");
+        bail!("Add a model provider API key in Settings first.");
+    }
+    for (what, model) in [("Writer", &input.writer_model), ("Review", &input.reflection_model), ("Figure planning", &input.plotting_model)] {
+        let model = model.trim();
+        if !model.is_empty() && !settings.model_ready(model) {
+            let p = crate::providers::resolve(model).0;
+            bail!("{what} model \"{model}\" uses {}, which has no API key yet. Add it in Settings, or pick another model.", p.name);
+        }
     }
     for need in ["template.tex", "guidelines.md"] {
         if !input.template_dir.join(need).exists() {
@@ -182,16 +189,10 @@ pub fn start_run(settings: &Settings, input: ComposeInput, repaint: egui::Contex
     cmd.arg("--pipeline").arg(&cfg_path).current_dir(&run_dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     crate::platform::hide_console(&mut cmd);
     crate::platform::own_process_group(&mut cmd);
-    for (k, v) in [
-        ("GEMINI_API_KEY", &settings.gemini_key),
-        ("OPENAI_API_KEY", &settings.openai_key),
-        ("SEMANTIC_SCHOLAR_API_KEY", &settings.s2_key),
-        ("VERTEX_AI_PROJECT", &settings.vertex_project),
-        ("VERTEX_AI_LOCATION", &settings.vertex_location),
-    ] {
-        cmd.env_remove(k);
-        if !v.trim().is_empty() {
-            cmd.env(k, v.trim());
+    for (k, v) in settings.pipeline_env() {
+        cmd.env_remove(&k);
+        if !v.is_empty() {
+            cmd.env(&k, v);
         }
     }
     if let Some(dir) = crate::pdf::find_latex_bin(&settings.latex_bin_dir) {
@@ -375,6 +376,8 @@ pub struct RunSummary {
     pub model: String,
     pub plotting: bool,
     pub tokens: (u64, u64, u64),
+    /// Per-model usage (model, input, output), for cost estimates.
+    pub usage_models: Vec<(String, u64, u64)>,
 }
 
 pub fn list_runs(root: &Path, active: Option<&Path>) -> Vec<RunSummary> {
@@ -393,6 +396,7 @@ pub fn list_runs(root: &Path, active: Option<&Path>) -> Vec<RunSummary> {
             status = "done".into();
         }
         let cfg = &meta["config"];
+        let usage = read_json(d.join("usage.json"));
         out.push(RunSummary {
             title: meta["title"].as_str().filter(|t| !t.is_empty()).map(str::to_string).unwrap_or_else(|| d.file_name().unwrap().to_string_lossy().into()),
             status,
@@ -401,7 +405,8 @@ pub fn list_runs(root: &Path, active: Option<&Path>) -> Vec<RunSummary> {
             template: Path::new(cfg["template_dir"].as_str().unwrap_or("")).file_name().map(|s| s.to_string_lossy().to_uppercase()).unwrap_or_default(),
             model: cfg["writer_model"].as_str().unwrap_or("").to_string(),
             plotting: cfg["use_plotting"].as_bool().unwrap_or(false),
-            tokens: read_json(d.join("usage.json")).map(|u| usage_totals(&u)).unwrap_or((0, 0, 0)),
+            tokens: usage.as_ref().map(usage_totals).unwrap_or((0, 0, 0)),
+            usage_models: usage.as_ref().map(usage_by_model).unwrap_or_default(),
             dir: d,
         });
     }
@@ -661,6 +666,14 @@ pub fn ensure_thumb(dir: &Path) -> Option<PathBuf> {
 }
 
 /// Aggregate token usage of a finished run: (input, output, calls).
+/// (model, input, output) for each model in usage.json.
+pub fn usage_by_model(usage: &Value) -> Vec<(String, u64, u64)> {
+    usage["models"]
+        .as_object()
+        .map(|m| m.iter().map(|(k, v)| (k.clone(), v["input"].as_u64().unwrap_or(0), v["output"].as_u64().unwrap_or(0))).collect())
+        .unwrap_or_default()
+}
+
 pub fn usage_totals(usage: &Value) -> (u64, u64, u64) {
     usage["models"].as_object().map_or((0, 0, 0), |m| {
         m.values()

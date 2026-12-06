@@ -9,8 +9,38 @@ use eframe::egui::{
 use super::*;
 use crate::runs::{ComposeInput, Figure, STAGES};
 
-const WRITER_MODELS: &[&str] = &["gemini-3.1-pro-preview", "gemini-3-pro-preview", "gemini-3-flash-preview", "gemini-2.5-pro", "gpt-5", "o3"];
-const IMAGE_MODELS: &[&str] = &["gemini-3-pro-image-preview", "gemini-2.5-flash-image"];
+/// One provider's section in a model picker.
+pub(super) struct MenuGroup {
+    id: &'static str,
+    name: &'static str,
+    ready: bool,
+    presets: Vec<String>,
+    /// Models the provider reported in "Test connection".
+    fetched: Vec<String>,
+}
+
+/// Model picker contents: configured providers first. `image` = diagram models only.
+pub(super) fn model_menu(
+    s: &crate::settings::Settings,
+    fetched: &std::collections::HashMap<&'static str, Vec<crate::models::ModelInfo>>,
+    image: bool,
+) -> Vec<MenuGroup> {
+    let mut groups: Vec<MenuGroup> = crate::providers::PROVIDERS
+        .iter()
+        .filter_map(|pr| {
+            let presets: Vec<String> = if image {
+                crate::providers::IMAGE_MODELS.iter().filter(|m| crate::providers::resolve(m).0.id == pr.id).map(|m| m.to_string()).collect()
+            } else {
+                pr.models.iter().map(|m| m.to_string()).collect()
+            };
+            let fetched: Vec<String> =
+                if image { Vec::new() } else { fetched.get(pr.id).map(|v| v.iter().map(|m| m.id.clone()).collect()).unwrap_or_default() };
+            (!presets.is_empty() || !fetched.is_empty()).then(|| MenuGroup { id: pr.id, name: pr.name, ready: s.provider_ready(pr.id), presets, fetched })
+        })
+        .collect();
+    groups.sort_by_key(|g| !g.ready);
+    groups
+}
 
 fn stage_label(s: &str) -> &'static str {
     match s {
@@ -34,24 +64,128 @@ fn stage_blurb(s: &str) -> &'static str {
     }
 }
 
-fn model_field(ui: &mut egui::Ui, value: &mut String, presets: &[&str], hint: &str) -> bool {
+/// A problem with a typed model name, and the closest known model if there is one.
+fn model_warning(model: &str, menu: &[MenuGroup]) -> Option<(String, Option<String>)> {
+    let m = model.trim();
+    if m.is_empty() {
+        return None;
+    }
+    let suggest = |pool: &mut dyn Iterator<Item = &String>| -> Option<String> {
+        pool.map(|c| (crate::util::fuzz_ratio(&m.to_lowercase(), &c.to_lowercase()), c))
+            .filter(|(r, _)| *r >= 60)
+            .max_by_key(|(r, _)| *r)
+            .map(|(_, c)| c.clone())
+    };
+    let all = || menu.iter().flat_map(|g| g.presets.iter().chain(g.fetched.iter()));
+    if !crate::providers::recognized(m) {
+        let s = suggest(&mut all());
+        return Some(("Unknown model name: it would be sent to Gemini.".into(), s));
+    }
+    let pid = crate::providers::resolve(m).0.id;
+    let g = menu.iter().find(|g| g.id == pid)?;
+    if !g.ready {
+        return Some((format!("No {} key yet. Add it in Settings.", g.name), None));
+    }
+    if !g.fetched.is_empty() && !g.fetched.iter().any(|x| x == m) && !g.presets.iter().any(|x| x == m) {
+        let s = suggest(&mut g.fetched.iter().chain(g.presets.iter()));
+        return Some((format!("Not in {}'s model list.", g.name), s));
+    }
+    None
+}
+
+fn model_field(ui: &mut egui::Ui, value: &mut String, menu: &[MenuGroup], hint: &str) -> bool {
+    model_field_ex(ui, value, menu, hint, false)
+}
+
+/// Model name field with a provider-grouped picker. `multi` = comma-separated list (picks are appended).
+fn model_field_ex(ui: &mut egui::Ui, value: &mut String, menu: &[MenuGroup], hint: &str, multi: bool) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         let w = ui.available_width() - 66.0; // ▾ button + spacing + field margins
         changed |= ui.add(TextEdit::singleline(value).desired_width(w).hint_text(hint.to_string()).margin(Margin::symmetric(10, 7))).changed();
         ui.menu_button("▾", |ui| {
-            ui.set_min_width(240.0);
-            for p in presets {
-                if ui.selectable_label(value == p, *p).clicked() {
-                    *value = p.to_string();
-                    changed = true;
-                    ui.close();
+            ui.set_min_width(280.0);
+            ScrollArea::vertical().max_height(440.0).show(ui, |ui| {
+                let mut pick = |ui: &mut egui::Ui, m: &str| {
+                    let selected = if multi { crate::llm::split_models(value).iter().any(|x| x == m) } else { value == m };
+                    if ui.selectable_label(selected, m).clicked() {
+                        if multi {
+                            let mut list = crate::llm::split_models(value);
+                            if !list.iter().any(|x| x == m) {
+                                list.push(m.to_string());
+                            }
+                            *value = list.join(", ");
+                        } else {
+                            *value = m.to_string();
+                        }
+                        changed = true;
+                        ui.close();
+                    }
+                };
+                for (i, g) in menu.iter().enumerate() {
+                    if i > 0 {
+                        ui.separator();
+                    }
+                    let head = if g.ready { RichText::new(g.name).strong() } else { RichText::new(format!("{} · no key", g.name)).weak() };
+                    ui.label(head.size(12.0));
+                    for m in &g.presets {
+                        pick(ui, m);
+                    }
+                    if !g.fetched.is_empty() {
+                        ui.menu_button(format!("All {} models ({})", g.name, g.fetched.len()), |ui| {
+                            ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+                                for m in &g.fetched {
+                                    pick(ui, m);
+                                }
+                            });
+                        });
+                    }
                 }
-            }
+                ui.separator();
+                ui.label(RichText::new("Any model works: type its name, or provider:model\n(e.g. ollama:llama3.3, openrouter:x-ai/grok-4)").size(11.0).weak());
+            });
         });
     });
+    let names = if multi { crate::llm::split_models(value) } else { vec![value.trim().to_string()] };
+    for name in names {
+        if let Some((msg, suggestion)) = model_warning(&name, menu) {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(format!("⚠ {msg}")).size(12.0).color(Color32::from_rgb(0xc0, 0x7a, 0x1a)));
+                if let Some(sug) = suggestion
+                    && ui.link(RichText::new(format!("Use {sug}")).size(12.0)).clicked()
+                {
+                    *value = if multi {
+                        crate::llm::split_models(value).into_iter().map(|x| if x == name { sug.clone() } else { x }).collect::<Vec<_>>().join(", ")
+                    } else {
+                        sug
+                    };
+                    changed = true;
+                }
+            });
+        }
+    }
     changed
+}
+
+/// "Best quality / Balanced / Budget" buttons. Returns the picked preset's models.
+fn preset_row(ui: &mut egui::Ui, p: Pal, s: &crate::settings::Settings) -> Option<crate::providers::PresetModels> {
+    let mut out = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new("Preset").size(12.5).color(p.weak));
+        for kind in crate::providers::Preset::ALL {
+            let preset = crate::providers::preset(kind, |id| s.provider_ready(id));
+            let btn = egui::Button::new(RichText::new(kind.label()).size(12.5)).corner_radius(8);
+            let tip = match &preset {
+                Some(m) => format!("{}: writer {}, reviewers {}", kind.blurb(), m.writer, if m.reflection.is_empty() { "same" } else { &m.reflection }),
+                None => "Add a provider key first".into(),
+            };
+            if ui.add_enabled(preset.is_some(), btn).on_hover_text(tip).clicked() {
+                out = preset;
+            }
+        }
+    });
+    out
 }
 
 fn text_field(ui: &mut egui::Ui, value: &mut String, hint: &str) -> egui::Response {
@@ -253,6 +387,8 @@ impl StudioApp {
     }
 
     fn compose_config(&mut self, ui: &mut egui::Ui) {
+        let text_menu = model_menu(&self.settings, &self.fetched_models, false);
+        let image_menu = model_menu(&self.settings, &self.fetched_models, true);
         let p = self.pal;
         card(ui, p, |ui| {
             card_title(ui, p, "Configuration", "");
@@ -285,7 +421,12 @@ impl StudioApp {
             }
 
             field_label(ui, p, "WRITER MODEL");
-            model_field(ui, &mut self.draft.writer_model, WRITER_MODELS, "gemini-3.1-pro-preview");
+            if let Some(m) = preset_row(ui, p, &self.settings) {
+                self.draft.writer_model = m.writer;
+                self.draft.reflection_model = m.reflection;
+                self.draft.plotting_model = m.plotting;
+            }
+            model_field(ui, &mut self.draft.writer_model, &text_menu, "gemini-3.1-pro-preview");
 
             ui.add_space(4.0);
             ui.horizontal(|ui| {
@@ -308,16 +449,18 @@ impl StudioApp {
             ui.add_space(2.0);
             egui::CollapsingHeader::new(RichText::new("Advanced models").font(semi(13.5)).color(p.weak)).id_salt("adv").show(ui, |ui| {
                 field_label(ui, p, "REVIEW / REFINEMENT MODEL");
-                model_field(ui, &mut self.draft.reflection_model, WRITER_MODELS, "same as writer");
+                model_field(ui, &mut self.draft.reflection_model, &text_menu, "same as writer");
                 field_label(ui, p, "FIGURE PLANNING MODEL");
-                model_field(ui, &mut self.draft.plotting_model, WRITER_MODELS, "same as writer");
+                model_field(ui, &mut self.draft.plotting_model, &text_menu, "same as writer");
                 field_label(ui, p, "IMAGE MODEL (diagrams)");
-                model_field(ui, &mut self.draft.image_model, IMAGE_MODELS, "gemini-3-pro-image-preview");
+                model_field(ui, &mut self.draft.image_model, &image_menu, "gemini-3-pro-image-preview");
             });
         });
         ui.add_space(12.0);
 
-        let has_key = self.settings.has_llm_key();
+        let writer = if self.draft.writer_model.trim().is_empty() { "gemini-3.1-pro-preview" } else { self.draft.writer_model.trim() };
+        let writer_provider = crate::providers::resolve(writer).0.name;
+        let has_key = self.settings.model_ready(writer);
         let latex = self.latex_found.get_or_insert_with(|| crate::pdf::find_latex_bin(&self.settings.latex_bin_dir)).is_some();
         let idea_ok = !self.draft.idea.trim().is_empty();
         let log_ok = !self.draft.log.trim().is_empty();
@@ -327,7 +470,13 @@ impl StudioApp {
         let mut goto_live = false;
         card(ui, p, |ui| {
             card_title(ui, p, "Ready to write?", "");
-            check_row(ui, p, has_key, if has_key { "API key configured" } else { "API key missing" }, false);
+            check_row(
+                ui,
+                p,
+                has_key,
+                &if has_key { format!("{writer_provider} key configured") } else { format!("{writer_provider} key missing (writer model)") },
+                false,
+            );
             check_row(ui, p, latex, if latex { "LaTeX found" } else { "LaTeX not found (PDF step will fail)" }, true);
             check_row(ui, p, idea_ok, "Research idea", false);
             check_row(ui, p, log_ok, "Experimental log", false);
@@ -1280,6 +1429,8 @@ impl StudioApp {
             });
         });
         let upd_status = self.update_status();
+        let text_menu = model_menu(&self.settings_edit, &self.fetched_models, false);
+        let image_menu = model_menu(&self.settings_edit, &self.fetched_models, true);
         let s = &mut self.settings_edit;
         let show = &mut self.show_keys;
         let mut redetect = false;
@@ -1298,7 +1449,9 @@ impl StudioApp {
                 let ui = &mut cols[0];
                 card(ui, p, |ui| {
                     ui.horizontal(|ui| {
-                        ui.vertical(|ui| card_title(ui, p, "Model provider", "Gemini is required for literature search & diagrams. OpenAI is optional."));
+                        ui.vertical(|ui| {
+                            card_title(ui, p, "Model provider", "Use any provider below. Gemini adds Google-grounded literature search and AI diagrams.")
+                        });
                         ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
                             if ui
                                 .add(egui::Button::new(RichText::new(if *show { "Hide keys" } else { "Show keys" }).size(12.5).color(p.weak)).frame(false))
@@ -1323,7 +1476,12 @@ impl StudioApp {
                     );
                     tests.push((ui.cursor().min, "gemini"));
                     ui.add_space(32.0);
-                    field_label(ui, p, "OPENAI API KEY (optional)");
+                    ui.horizontal(|ui| {
+                        field_label(ui, p, "OPENAI API KEY");
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            ui.hyperlink_to(RichText::new("Get a key ↗").size(12.0), "https://platform.openai.com/api-keys");
+                        });
+                    });
                     ui.add(
                         TextEdit::singleline(&mut s.openai_key)
                             .password(!*show)
@@ -1343,6 +1501,61 @@ impl StudioApp {
                             text_field(ui, &mut s.vertex_location, "global");
                         },
                     );
+                });
+                ui.add_space(12.0);
+                card(ui, p, |ui| {
+                    card_title(ui, p, "More providers", "Claude, DeepSeek, OpenRouter, Ollama and Chinese model APIs. Choose their models in any model field.");
+                    for (group, china) in [("Global", false), ("China", true)] {
+                        let list: Vec<&'static crate::providers::Provider> =
+                            crate::providers::PROVIDERS.iter().filter(|x| x.china == china && !matches!(x.id, "gemini" | "openai")).collect();
+                        let configured = list.iter().filter(|x| s.provider_ready(x.id)).count();
+                        let head = RichText::new(format!("{group} · {configured} of {} configured", list.len())).font(semi(13.5)).color(p.text);
+                        egui::CollapsingHeader::new(head).id_salt(("providers", group)).default_open(!china).show(ui, |ui| {
+                            for pr in list {
+                                ui.add_space(4.0);
+                                ui.horizontal(|ui| {
+                                    field_label(ui, p, &pr.name.to_uppercase());
+                                    if s.provider_ready(pr.id) {
+                                        ui.label(RichText::new("✔").size(12.0).color(p.ok));
+                                    }
+                                    if !pr.key_url.is_empty() {
+                                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                            ui.hyperlink_to(RichText::new("Get a key ↗").size(12.0), pr.key_url);
+                                        });
+                                    }
+                                });
+                                ui.add(
+                                    TextEdit::singleline(s.key_mut(pr.id))
+                                        .password(!*show)
+                                        .desired_width(f32::INFINITY)
+                                        .hint_text(pr.key_hint)
+                                        .margin(Margin::symmetric(10, 7)),
+                                );
+                                if pr.id == "custom" {
+                                    field_label(ui, p, "ENDPOINT URL");
+                                    text_field(ui, s.base_urls.entry(pr.id.to_string()).or_default(), "http://localhost:1234/v1");
+                                } else {
+                                    let open = !s.base_url(pr.id).is_empty();
+                                    egui::CollapsingHeader::new(RichText::new("Custom endpoint").size(12.0).color(p.weak))
+                                        .id_salt(("endpoint", pr.id))
+                                        .default_open(open)
+                                        .show(ui, |ui| {
+                                            let hint = if pr.id == "ollama" { "https://ollama.com · or http://localhost:11434" } else { pr.base };
+                                            text_field(ui, s.base_urls.entry(pr.id.to_string()).or_default(), hint);
+                                            if !pr.alt_base.is_empty()
+                                                && ui
+                                                    .add(egui::Button::new(RichText::new(format!("Use {}", pr.alt_base)).size(11.5).color(p.weak)).frame(false))
+                                                    .clicked()
+                                            {
+                                                s.base_urls.insert(pr.id.to_string(), pr.alt_base.to_string());
+                                            }
+                                        });
+                                }
+                                tests.push((ui.cursor().min, pr.id));
+                                ui.add_space(30.0);
+                            }
+                        });
+                    }
                 });
                 ui.add_space(12.0);
                 card(ui, p, |ui| {
@@ -1366,7 +1579,12 @@ impl StudioApp {
                 test_w = ui.available_width() - 40.0;
                 ui.add_space(12.0);
                 card(ui, p, |ui| {
-                    card_title(ui, p, "Cost estimate", "Used to estimate spend from live token counts. Check your provider's current pricing.");
+                    card_title(
+                        ui,
+                        p,
+                        "Cost estimate",
+                        "Known models use their list price (or the price OpenRouter reports). This default applies to all other models.",
+                    );
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("Input $/1M").size(13.0).color(p.weak));
                         ui.add(egui::DragValue::new(&mut s.price_in).speed(0.05).range(0.0..=200.0).max_decimals(2).prefix("$"));
@@ -1468,15 +1686,72 @@ impl StudioApp {
                 ui.add_space(12.0);
                 card(ui, p, |ui| {
                     card_title(ui, p, "Defaults for new papers", "");
+                    if let Some(m) = preset_row(ui, p, s) {
+                        s.writer_model = m.writer;
+                        s.reflection_model = m.reflection;
+                        s.plotting_model = m.plotting;
+                        s.vision_model = m.vision;
+                        s.fallback_model = m.fallback;
+                    }
                     field_label(ui, p, "WRITER MODEL");
-                    model_field(ui, &mut s.writer_model, WRITER_MODELS, "gemini-3.1-pro-preview");
+                    model_field(ui, &mut s.writer_model, &text_menu, "gemini-3.1-pro-preview");
+                    field_label(ui, p, "REVIEW / REFINEMENT MODEL");
+                    model_field(ui, &mut s.reflection_model, &text_menu, "same as writer");
+                    field_label(ui, p, "FIGURE PLANNING MODEL");
+                    model_field(ui, &mut s.plotting_model, &text_menu, "same as writer");
                     field_label(ui, p, "IMAGE MODEL");
-                    model_field(ui, &mut s.image_model, IMAGE_MODELS, "gemini-3-pro-image-preview");
+                    model_field(ui, &mut s.image_model, &image_menu, "gemini-3-pro-image-preview");
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("Generate figures by default").color(p.text));
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             toggle(ui, p, &mut s.use_plotting);
                         });
+                    });
+                });
+                ui.add_space(12.0);
+                card(ui, p, |ui| {
+                    card_title(ui, p, "Advanced generation", "Applies to every new run.");
+                    field_label(ui, p, "FALLBACK MODEL");
+                    model_field(ui, &mut s.fallback_model, &text_menu, "off (e.g. claude-sonnet-5-5)");
+                    ui.label(
+                        RichText::new("Tried once when the main model keeps failing: outage, rate limit, refusal or a missing key.").size(12.0).color(p.weak),
+                    );
+                    field_label(ui, p, "LITERATURE DISCOVERY MODEL");
+                    model_field(ui, &mut s.discovery_model, &text_menu, "auto (Gemini Flash + Google Search, else writer)");
+                    ui.label(
+                        RichText::new("Gemini, Claude and OpenRouter models search the web here; others use their own knowledge.").size(12.0).color(p.weak),
+                    );
+                    field_label(ui, p, "REASONING EFFORT (Claude, OpenAI reasoning models)");
+                    let label = |e: &str| if e.is_empty() { "Provider default".to_string() } else { e.to_string() };
+                    egui::ComboBox::from_id_salt("effort").selected_text(label(&s.effort)).width(200.0).show_ui(ui, |ui| {
+                        for e in ["", "low", "medium", "high", "xhigh", "max"] {
+                            ui.selectable_value(&mut s.effort, e.to_string(), label(e));
+                        }
+                    });
+                    ui.add_space(6.0);
+                    egui::Grid::new("gen_grid").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
+                        ui.label(RichText::new("Max output tokens").size(13.0).color(p.weak));
+                        ui.add(
+                            egui::DragValue::new(&mut s.max_tokens)
+                                .speed(500.0)
+                                .range(0..=128_000)
+                                .custom_formatter(|v, _| if v == 0.0 { "provider default".into() } else { format!("{v:.0}") }),
+                        );
+                        ui.end_row();
+                        ui.label(RichText::new("Retries per call").size(13.0).color(p.weak));
+                        ui.add(egui::Slider::new(&mut s.max_retries, 1..=10));
+                        ui.end_row();
+                        ui.label(RichText::new("Request timeout").size(13.0).color(p.weak))
+                            .on_hover_text("Streamed answers can run longer while tokens keep arriving.");
+                        ui.add(egui::DragValue::new(&mut s.timeout_min).range(1..=120).suffix(" min"));
+                        ui.end_row();
+                        ui.label(RichText::new("Parallel requests / provider").size(13.0).color(p.weak));
+                        ui.add(
+                            egui::DragValue::new(&mut s.concurrency)
+                                .range(0..=32)
+                                .custom_formatter(|v, _| if v == 0.0 { "auto".into() } else { format!("{v:.0}") }),
+                        );
+                        ui.end_row();
                     });
                 });
             });
