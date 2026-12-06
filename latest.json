@@ -1,7 +1,7 @@
 {
-    "version":  "1.0.1",
-    "url":  "https://raw.githubusercontent.com/maharab549/paperflow/v1.0.1/dist/PaperFlow.exe",
-    "sha256":  "4acb491403ec011e60eb25a9892aec2169b0d97b5fe0417e2965b368f0b75a94",
-    "size":  25935872,
-    "notes":  "Renamed to PaperFlow. More reliable updates: fallback download source, automatic retries and a Try again button."
+    "version":  "1.1.0",
+    "url":  "https://raw.githubusercontent.com/maharab549/paperflow/v1.1.0/dist/PaperFlow.exe",
+    "sha256":  "425ef43af9467e87480a9346c803c0d6f307e32de33216b9e9f303ad1f0557c6",
+    "size":  26404352,
+    "notes":  "15 new model providers (Claude, DeepSeek, OpenRouter, Ollama, Qwen, Kimi, GLM and more), model-aware routing, fallback chains, presets, plus Linux and macOS support."
 }

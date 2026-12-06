@@ -1,6 +1,6 @@
 [package]
 name = "paperflow"
-version = "1.0.1"
+version = "1.1.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Turn a research idea and an experiment log into a full LaTeX paper: a native desktop app for google-research/paper-orchestra."
