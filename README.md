@@ -63,7 +63,7 @@ SmartScreen warns about apps that aren't code-signed. Click **More info → Run 
 
 ## Quick start
 
-1. **Add a model key.** Open **Settings**, paste a [Gemini API key](https://aistudio.google.com/apikey) (free tier available) and click **Test connection**. OpenAI and Vertex AI also work. A [Semantic Scholar key](https://www.semanticscholar.org/product/api#api-key-form) is optional but avoids rate limits.
+1. **Add a model key.** Open **Settings**, paste a [Gemini API key](https://aistudio.google.com/apikey) (free tier available) and click **Test connection**. Anthropic Claude, OpenAI, DeepSeek, OpenRouter, Ollama, Vertex AI, any OpenAI-compatible endpoint and Chinese providers (Qwen, Kimi, GLM, MiniMax, Doubao, SiliconFlow, Hunyuan, ERNIE, StepFun, Yi, Baichuan) work too. A [Semantic Scholar key](https://www.semanticscholar.org/product/api#api-key-form) is optional but avoids rate limits.
 2. **Install LaTeX** once, to compile the PDF:
    - Windows: [MiKTeX](https://miktex.org/download) (enable *install missing packages on the fly*)
    - macOS: [MacTeX](https://www.tug.org/mactex/), or `brew install --cask mactex-no-gui`
@@ -111,7 +111,9 @@ Every agent is a faithful port of the original PaperOrchestra prompts and logic.
 - Command palette (**Ctrl/⌘+K**) and keyboard shortcuts for every screen.
 - Native charts: the model describes each plot (bar, line, scatter, radar, heatmap, multi-panel and more) and PaperFlow renders it in Rust, so no Python plotting stack is needed.
 - Live progress in the window title, with a notification sound when a run finishes.
-- Connection tests for Gemini, OpenAI and Semantic Scholar.
+- 18 model providers, with connection tests that load each provider's model list into the model pickers.
+- Presets (*Best quality*, *Balanced*, *Budget*), a fallback chain, a vision model for text-only writers, reasoning effort, token, retry, timeout and concurrency controls, and custom endpoints (China regions, proxies, local servers).
+- Model-aware routing: requests that need images or a large context go to a model that can take them, and cost is estimated per model.
 - Overleaf-ready LaTeX export.
 
 ## Automatic updates
@@ -155,7 +157,9 @@ src/
   main.rs          entry point (GUI, or the pipeline child process with --pipeline)
   gui/             egui interface: views, design system, command palette, updater UI
   agents/          outline, literature, plotting (native charts), writing, refinement
-  llm.rs           Gemini / OpenAI / Vertex clients with retries and usage tracking
+  llm.rs           Gemini / Vertex, Claude, Ollama and OpenAI-compatible clients with retries, fallback and usage tracking
+  providers.rs     Provider registry, model-name routing and presets
+  models.rs        Model capabilities (context, vision, price) and the model-list cache
   pdf.rs           PDFium rendering and LaTeX compilation
   runs.rs          run management, live log protocol, library
   platform.rs      everything OS-specific (folders, secrets, processes, fonts, LaTeX)
