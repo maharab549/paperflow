@@ -106,7 +106,7 @@ jobs:
             echo "Already installed? PaperFlow updates itself: open it and click **Update now**."
             echo "Checksums are in \`SHA256SUMS.txt\`."
           } > notes.md
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG }}
           name: PaperFlow ${{ env.TAG }}
